@@ -1,0 +1,1723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: https: http: file:; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Portable single-file reader for Markdown and bilingual English/Chinese Markdown. Works offline; documents never leave this device.">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='2' width='6.5' height='12' rx='1' fill='%233794ff'/%3E%3Crect x='8.5' y='2' width='6.5' height='12' rx='1' fill='%234ec9b0'/%3E%3C/svg%3E">
+<title>Bilingual MD Reader</title>
+<style>
+:root{
+  --bg:#1e1e1e; --sidebar:#252526; --activity:#333333; --activity-fg:#858585; --activity-active:#ffffff;
+  --titlebar:#3c3c3c; --titlebar-fg:#cccccc; --tabbar:#252526; --tab-active:#1e1e1e; --tab-inactive:#2d2d2d;
+  --tab-fg:#969696; --tab-active-fg:#ffffff; --fg:#d4d4d4; --fg-strong:#ffffff; --fg-dim:#858585;
+  --border:#3c3c3c; --border-soft:#2b2b2b; --accent:#007acc; --hover:#2a2d2e; --list-hover:#2a2d2e;
+  --select:#37373d; --focus:#094771; --link:#3794ff; --code-bg:rgba(255,255,255,.07); --code-fg:#d7ba7d;
+  --pre-bg:#1a1a1a; --quote-border:rgba(0,122,204,.55); --quote-bg:rgba(127,127,127,.1);
+  --gutter:#6e7681; --gutter-active:#c6c6c6; --menu-bg:#252526; --menu-sel:#04395e; --mark:rgba(234,196,53,.3);
+  --scroll:rgba(121,121,121,.4); --scroll-hover:rgba(100,100,100,.7);
+  --zh-tint:rgba(78,201,176,.07);
+  --fs:15px;
+  --ui-font:-apple-system,BlinkMacSystemFont,"Segoe WPC","Segoe UI",system-ui,Ubuntu,"Droid Sans",sans-serif;
+  --mono:Consolas,"Cascadia Code","Courier New",monospace;
+  --zh-font:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Source Han Sans SC",sans-serif;
+}
+body.light{
+  --bg:#ffffff; --sidebar:#f3f3f3; --activity:#2c2c2c; --activity-fg:#8d8d8d; --activity-active:#ffffff;
+  --titlebar:#dddddd; --titlebar-fg:#333333; --tabbar:#f3f3f3; --tab-active:#ffffff; --tab-inactive:#ececec;
+  --tab-fg:#6f6f6f; --tab-active-fg:#333333; --fg:#333333; --fg-strong:#000000; --fg-dim:#6f6f6f;
+  --border:#e5e5e5; --border-soft:#eeeeee; --hover:#f5f5f5; --list-hover:#e8e8e8; --select:#e4e6f1; --focus:#0060c0;
+  --link:#006ab1; --code-bg:rgba(220,220,220,.5); --code-fg:#a31515; --pre-bg:#f6f6f6;
+  --quote-bg:rgba(127,127,127,.08); --gutter:#237893; --gutter-active:#0b216f; --menu-bg:#ffffff; --menu-sel:#0060c0;
+  --scroll:rgba(100,100,100,.35); --scroll-hover:rgba(100,100,100,.6); --zh-tint:rgba(0,128,128,.05);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--ui-font);font-size:13px;overflow:hidden}
+::-webkit-scrollbar{width:14px;height:14px}
+::-webkit-scrollbar-thumb{background:var(--scroll);border:3px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:var(--scroll-hover);background-clip:content-box;border:3px solid transparent}
+::-webkit-scrollbar-corner{background:transparent}
+button{font:inherit;color:inherit}
+svg{display:block}
+
+#app{display:grid;grid-template-rows:30px 1fr 22px;height:100vh}
+
+/* ---------- Title bar ---------- */
+#titlebar{background:var(--titlebar);color:var(--titlebar-fg);display:flex;align-items:center;position:relative;user-select:none;border-bottom:1px solid rgba(0,0,0,.25)}
+#titlebar .logo{width:35px;display:flex;justify-content:center}
+.menubar{display:flex;height:100%}
+.menu{padding:0 8px;display:flex;align-items:center;cursor:default;border-radius:4px;margin:4px 0}
+.menu:hover,.menu.open{background:rgba(128,128,128,.25)}
+#title{position:absolute;left:50%;transform:translateX(-50%);font-size:12px;opacity:.85;white-space:nowrap;pointer-events:none}
+.dropdown{position:fixed;z-index:50;background:var(--menu-bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,.4);padding:4px 0;min-width:240px;display:none}
+.dropdown.show{display:block}
+.dropdown .mi{display:flex;justify-content:space-between;padding:4px 22px;margin:0 4px;border-radius:4px;cursor:default;white-space:nowrap}
+.dropdown .mi:hover{background:var(--menu-sel);color:#fff}
+.dropdown .mi .k{opacity:.7;margin-left:30px}
+.dropdown .mi.check::before{content:"✓";position:absolute;margin-left:-16px}
+.dropdown .sep{height:1px;background:var(--border);margin:4px 0}
+
+/* ---------- Main ---------- */
+#main{display:grid;grid-template-columns:48px auto 1fr;min-height:0}
+#activity{background:var(--activity);display:flex;flex-direction:column;align-items:center}
+.act{width:48px;height:48px;display:flex;align-items:center;justify-content:center;color:var(--activity-fg);cursor:pointer;border-left:2px solid transparent;background:none;border-top:0;border-right:0;border-bottom:0}
+.act:hover{color:var(--activity-active)}
+.act.active{color:var(--activity-active);border-left-color:var(--activity-active)}
+#activity .spacer{flex:1}
+
+#sidebar{background:var(--sidebar);width:260px;display:flex;flex-direction:column;min-height:0;overflow:hidden;border-right:1px solid var(--border-soft)}
+body.nosidebar #sidebar{display:none}
+.sb-title{height:35px;line-height:35px;padding:0 20px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg-dim);flex:none}
+.section{display:flex;flex-direction:column;min-height:0}
+.section.grow{flex:1}
+.sec-head{height:22px;display:flex;align-items:center;font-size:11px;font-weight:700;text-transform:uppercase;cursor:pointer;user-select:none;border-top:1px solid var(--border-soft);flex:none;padding-right:8px}
+.sec-head .chev{width:20px;display:flex;justify-content:center;transition:transform .1s}
+.section.collapsed .chev{transform:rotate(-90deg)}
+.section.collapsed .sec-body{display:none}
+.sec-head .acts{margin-left:auto;display:flex;gap:2px;opacity:0}
+.section:hover .sec-head .acts{opacity:1}
+.icon-btn{background:none;border:0;padding:2px;border-radius:4px;cursor:pointer;color:var(--fg);display:flex}
+.icon-btn:hover{background:rgba(128,128,128,.25)}
+.sec-body{overflow:auto;min-height:0}
+.item{height:22px;display:flex;align-items:center;cursor:pointer;white-space:nowrap;padding-right:8px;color:var(--fg)}
+.item:hover{background:var(--list-hover)}
+.item.active{background:var(--select)}
+.item .ic{width:16px;margin-right:6px;flex:none;display:flex;justify-content:center}
+.item .nm{overflow:hidden;text-overflow:ellipsis}
+.item .sub{margin-left:6px;color:var(--fg-dim);font-size:11px;overflow:hidden;text-overflow:ellipsis}
+.item .x{margin-left:auto;opacity:0}
+.item:hover .x{opacity:.8}
+.md-ic{color:#519aba;font-weight:700;font-size:10px;font-family:var(--mono)}
+.empty-note{padding:8px 20px 12px;color:var(--fg-dim);line-height:1.6}
+.btn{display:block;width:calc(100% - 40px);margin:6px 20px;background:var(--accent);color:#fff;border:0;padding:5px;border-radius:2px;cursor:pointer}
+.btn:hover{background:#0062a3}
+
+/* ---------- Editor ---------- */
+#editor{display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
+#tabbar{height:35px;background:var(--tabbar);display:flex;flex:none}
+#tabs{display:flex;overflow-x:auto;overflow-y:hidden;flex:1;min-width:0}
+#tabs::-webkit-scrollbar{height:3px}
+.tab{display:flex;align-items:center;gap:6px;padding:0 6px 0 12px;background:var(--tab-inactive);color:var(--tab-fg);border-right:1px solid var(--tabbar);cursor:pointer;white-space:nowrap;min-width:110px;max-width:220px;position:relative;user-select:none}
+.tab.active{background:var(--tab-active);color:var(--tab-active-fg)}
+.tab.active::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:var(--accent)}
+.tab .nm{overflow:hidden;text-overflow:ellipsis;flex:1}
+.tab .close{width:20px;height:20px;border-radius:4px;display:flex;align-items:center;justify-content:center;opacity:0;background:none;border:0;cursor:pointer;color:inherit}
+.tab.active .close,.tab:hover .close{opacity:1}
+.tab .close:hover{background:rgba(128,128,128,.3)}
+#actions{display:flex;align-items:center;gap:2px;padding:0 8px;flex:none}
+.seg{display:flex;border:1px solid var(--border);border-radius:4px;overflow:hidden;margin-right:6px}
+.seg button{background:none;border:0;padding:2px 8px;cursor:pointer;color:var(--fg-dim);font-size:12px;height:22px;display:flex;align-items:center;gap:4px}
+.seg button + button{border-left:1px solid var(--border)}
+.seg button:hover{color:var(--fg);background:rgba(128,128,128,.15)}
+.seg button.on{background:var(--accent);color:#fff}
+.seg button:disabled{opacity:.35;cursor:default}
+
+#breadcrumbs{height:22px;display:flex;align-items:center;padding:0 16px;color:var(--fg-dim);font-size:12px;flex:none;background:var(--bg);white-space:nowrap;overflow:hidden;box-shadow:0 1px 0 var(--border-soft)}
+#breadcrumbs .sep{margin:0 4px;opacity:.7}
+#breadcrumbs .crumb{cursor:pointer}
+#breadcrumbs .crumb:hover{color:var(--fg)}
+
+#content{flex:1;overflow:auto;position:relative;min-height:0;background:var(--doc-bg,var(--bg))}
+
+/* ---------- Watermark (empty state) ---------- */
+#watermark{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--fg-dim);gap:18px;user-select:none}
+#watermark .big{opacity:.12}
+#watermark table{border-spacing:12px 6px}
+#watermark td:first-child{text-align:right}
+#watermark kbd{font-family:var(--ui-font);background:rgba(128,128,128,.17);border:1px solid rgba(128,128,128,.3);border-bottom-width:2px;border-radius:3px;padding:1px 5px;font-size:11px;color:var(--fg)}
+
+/* ---------- Document ---------- */
+.doc{--l:1fr;--r:1fr;font-size:var(--fs);padding:0 0 45vh;line-height:var(--lh-en,1.65);color:var(--en-color,var(--fg));font-family:var(--en-font,var(--ui-font))}
+.colhead{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:var(--ln-w,56px) minmax(0,var(--l)) 1px minmax(0,var(--r));background:var(--doc-bg,var(--bg));font-family:var(--ui-font);border-bottom:1px solid var(--border);font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg-dim);user-select:none}
+.colhead > div{padding:7px 28px}
+.colhead > div:first-child{padding:0}
+.colhead .divider{padding:0}
+.colhead .lbl{display:flex;align-items:center;gap:8px}
+.colhead .dot{width:8px;height:8px;border-radius:50%}
+.row{display:grid;grid-template-columns:var(--ln-w,56px) minmax(0,var(--l)) 1px minmax(0,var(--r));position:relative;padding:var(--row-gap,8px) 0;scroll-margin-top:36px;border-left:2px solid transparent}
+.doc > .row:first-child{margin-top:14px}
+.colhead + .row{margin-top:14px}
+.row:hover{background:rgba(128,128,128,.08)}
+.row.sel{background:rgba(128,128,128,.16);border-left-color:var(--accent)}
+.row .ln{text-align:right;padding:2px 14px 0 0;color:var(--gutter);font-family:var(--mono);font-size:12px;line-height:1.65;user-select:none}
+.row:hover .ln,.row.sel .ln{color:var(--gutter-active)}
+.row .cell{padding:0 28px;min-width:0;overflow-wrap:anywhere}
+.row .cell.zh{font-family:var(--zh-font-user,var(--zh-font));line-height:var(--lh-zh,1.85);font-size:calc(var(--fs) * var(--zh-scale,1));color:var(--zh-color,var(--fg))}
+.row .cell.empty{position:relative}
+.row .cell.empty::after{content:"";position:absolute;inset:4px 28px;border:1px dashed var(--border);border-radius:4px;opacity:.6}
+.divider{background:var(--border);position:relative;cursor:col-resize}
+.divider::after{content:"";position:absolute;top:0;bottom:0;left:-5px;right:-5px;z-index:2}
+.divider:hover,.doc.dragging .divider{background:var(--accent)}
+.row.full .cell{grid-column:2 / -1}
+.row.full .cell.code-row{padding-right:28px}
+
+/* view modes */
+.doc:not(.split){max-width:var(--maxw,1000px);margin:0 auto}
+.doc:not(.split) .colhead{display:none}
+.doc:not(.split) .row{grid-template-columns:var(--ln-w,56px) minmax(0,1fr)}
+.doc:not(.split) .divider{display:none}
+.doc:not(.split) .row .cell{grid-column:2}
+.doc:not(.split) .cell.empty{display:none}
+.doc.stack .row.pair .cell.zh{margin-top:10px;padding-top:2px;padding-bottom:2px;border-left:3px solid rgba(78,201,176,.45);margin-left:28px;padding-left:16px;background:var(--zh-tint);border-radius:0 4px 4px 0;margin-right:28px}
+.doc.en .cell.zh,.doc.en .row.only-zh{display:none}
+.doc.zh .cell.en,.doc.zh .row.only-en{display:none}
+.doc.single .row{padding:calc(var(--row-gap,8px) / 2) 0}
+
+/* ---------- Markdown typography (VS Code preview look) ---------- */
+.cell > :first-child{margin-top:0}
+.cell > :last-child{margin-bottom:0}
+.cell p{margin:0 0 .7em;text-align:var(--align,left)}
+.cell li{text-align:var(--align,left)}
+.cell h1,.cell h2,.cell h3,.cell h4,.cell h5,.cell h6{color:var(--head-color,var(--fg-strong));font-weight:600;line-height:1.3;margin:.9em 0 .5em}
+.cell h1{font-size:2em;padding-bottom:.3em;border-bottom:1px solid rgba(128,128,128,.35)}
+.cell h2{font-size:1.5em;padding-bottom:.3em;border-bottom:1px solid rgba(128,128,128,.35)}
+.cell h3{font-size:1.25em}
+.cell h4{font-size:1em}
+.cell h5{font-size:.9em}
+.cell h6{font-size:.85em;color:var(--fg-dim)}
+.cell a{color:var(--u-link,var(--link));text-decoration:none}
+.cell a:hover{text-decoration:underline}
+.cell code{font-family:var(--mono);font-size:.9em;color:var(--u-code,var(--code-fg));background:var(--code-bg);padding:1px 4px;border-radius:3px}
+.cell pre{background:var(--pre-bg);border:1px solid var(--border-soft);border-radius:4px;padding:12px 16px;overflow:auto;margin:0;position:relative;line-height:1.45}
+.cell pre code{color:var(--fg);background:none;padding:0;font-size:.88em;white-space:pre}
+.cell pre .lang{position:absolute;top:4px;right:10px;font-size:11px;color:var(--fg-dim);font-family:var(--ui-font);text-transform:lowercase}
+.cell blockquote{margin:0 0 .7em;padding:2px 16px;border-left:5px solid var(--quote-border);background:var(--quote-bg);border-radius:0 3px 3px 0}
+.cell blockquote > :last-child{margin-bottom:0}
+.cell ul,.cell ol{margin:0 0 .7em;padding-left:1.8em}
+.cell li{margin:.15em 0}
+.cell li > ul,.cell li > ol{margin:0}
+.cell li.task{list-style:none;margin-left:-1.3em}
+.cell li.task input{margin:0 .4em 0 0;vertical-align:middle}
+.cell hr{border:0;height:1px;background:rgba(128,128,128,.4);margin:.6em 0}
+.cell img{max-width:100%;border-radius:3px}
+.cell table{border-collapse:collapse;margin:0 0 .7em;display:block;overflow:auto;max-width:100%}
+.cell th,.cell td{border:1px solid rgba(128,128,128,.35);padding:5px 12px}
+.cell th{background:rgba(128,128,128,.12);font-weight:600;color:var(--fg-strong)}
+.cell strong{color:var(--bold-color,var(--fg-strong));font-weight:600}
+.cell mark{background:var(--mark);color:inherit;border-radius:2px;padding:0 2px}
+.cell del{opacity:.7}
+
+/* ---------- Status bar ---------- */
+#statusbar{background:var(--status-bg,var(--accent));color:var(--status-fg,#fff);display:flex;align-items:center;font-size:12px;padding:0 6px;user-select:none}
+#statusbar .si{padding:0 8px;height:100%;display:flex;align-items:center;gap:5px;cursor:default;white-space:nowrap}
+#statusbar .si.click{cursor:pointer}
+#statusbar .si.click:hover{background:rgba(255,255,255,.12)}
+#statusbar .fill{flex:1}
+#statusbar.single{background:#68217a}
+
+/* drop overlay */
+#drop{position:fixed;inset:0;background:rgba(0,122,204,.18);border:3px dashed var(--accent);display:none;align-items:center;justify-content:center;font-size:22px;color:#fff;z-index:100;pointer-events:none;text-shadow:0 1px 4px #000}
+body.dragover #drop{display:flex}
+#toast{position:fixed;right:16px;bottom:34px;background:var(--menu-bg);color:var(--fg);border:1px solid var(--border);border-left:3px solid var(--accent);padding:8px 14px;border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.35);opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;z-index:60}
+#toast.show{opacity:1;transform:none}
+
+/* ---------- Appearance toggles ---------- */
+body.no-ln .row .ln{visibility:hidden}
+body.row-lines .row{box-shadow:inset 0 -1px 0 rgba(128,128,128,.18)}
+body.zh-tint .doc.split .row:not(.full) .cell.zh{background:var(--zh-tint);margin:calc(var(--row-gap,8px) * -1) 0;padding-top:var(--row-gap,8px);padding-bottom:var(--row-gap,8px)}
+body.zh-tint .doc.split .row:not(.full) .cell.zh.empty::after{display:none}
+
+/* ---------- Appearance panel (VS Code settings look) ---------- */
+#viewExplorer{display:flex;flex-direction:column;flex:1;min-height:0}
+#viewStyle{display:none;flex:1;overflow:auto;padding-bottom:30px}
+#sidebar.style-view #viewExplorer{display:none}
+#sidebar.style-view #viewStyle{display:block}
+body{--input-bg:#3c3c3c;--input-border:#3c3c3c}
+body.light{--input-bg:#ffffff;--input-border:#cecece}
+.sg{border-top:1px solid var(--border-soft)}
+.sg-h{height:26px;display:flex;align-items:center;padding:0 20px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--fg)}
+.set{padding:4px 20px 10px}
+.set .t{display:block;font-weight:600;margin-bottom:2px;color:var(--fg)}
+.set .d{color:var(--fg-dim);font-size:12px;margin-bottom:6px;line-height:1.4}
+.set select,.set input[type=text]{width:100%;background:var(--input-bg);color:var(--fg);border:1px solid var(--input-border);padding:4px 6px;border-radius:2px;font:inherit;outline:none}
+.set select:focus,.set input[type=text]:focus{border-color:var(--accent)}
+.set input[type=text]{margin-top:6px}
+.range{display:flex;align-items:center;gap:8px}
+.range input{flex:1;accent-color:var(--accent);min-width:0}
+.range .v{min-width:44px;text-align:right;font-family:var(--mono);font-size:12px;color:var(--fg-dim)}
+.colors{display:grid;grid-template-columns:1fr auto 22px;gap:6px 8px;align-items:center;padding:2px 20px 10px}
+.colors input[type=color]{width:38px;height:22px;border:1px solid var(--border);padding:1px;background:var(--input-bg);border-radius:3px;cursor:pointer}
+.colors .lbl.custom::after{content:" ●";color:var(--accent);font-size:9px;vertical-align:middle}
+.rs{background:none;border:0;cursor:pointer;color:var(--fg-dim);padding:0;font-size:14px;border-radius:3px}
+.rs:hover{color:var(--fg);background:rgba(128,128,128,.2)}
+.rs.hidden{visibility:hidden}
+.chk{display:flex;gap:8px;align-items:flex-start;padding:3px 20px;cursor:pointer;line-height:1.4}
+.chk input{accent-color:var(--accent);margin:2px 0 0}
+.preview{margin-top:6px;padding:6px 8px;border:1px dashed var(--border);border-radius:3px;background:var(--doc-bg,var(--bg));overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 20px 12px}
+.preset{border:1px solid var(--border);border-radius:5px;padding:5px;cursor:pointer;font-size:11.5px;text-align:left;background:none;color:var(--fg)}
+.preset:hover{border-color:var(--fg-dim)}
+.preset.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.preset .sw{height:34px;border-radius:3px;margin-bottom:5px;padding:5px 6px;display:flex;flex-direction:column;gap:3px;justify-content:center}
+.preset .sw i{display:block;height:3px;border-radius:2px}
+.btn.ghost{background:none;border:1px solid var(--border);color:var(--fg)}
+.btn.ghost:hover{background:rgba(128,128,128,.15)}
+
+/* ================= v2 ================= */
+#main{grid-template-columns:48px auto minmax(0,1fr)}
+#activity{grid-column:1}#sidebar{grid-column:2}#editor{grid-column:3}
+#statusbar{overflow:hidden}
+@supports (height:100dvh){#app{height:100dvh}}
+:focus-visible{outline:1px solid var(--accent);outline-offset:-1px}
+#content:focus{outline:none}
+#statusbar .si:empty{display:none}
+.dropdown{max-width:min(440px,calc(100vw - 8px))}
+.dropdown .mi span:first-child{overflow:hidden;text-overflow:ellipsis}
+kbd{font-family:var(--ui-font);background:rgba(128,128,128,.17);border:1px solid rgba(128,128,128,.3);border-bottom-width:2px;border-radius:3px;padding:1px 5px;font-size:11px;color:var(--fg)}
+
+/* code blocks: token colors + copy button */
+body{--tk-com:#6a9955;--tk-str:#ce9178;--tk-num:#b5cea8;--tk-kw:#569cd6;--tk-add:#89d185;--tk-del:#f48771}
+body.light{--tk-com:#008000;--tk-str:#a31515;--tk-num:#098658;--tk-kw:#0000ff;--tk-add:#22863a;--tk-del:#b31d28}
+.tk-com{color:var(--tk-com);font-style:italic}.tk-str{color:var(--tk-str)}.tk-num{color:var(--tk-num)}.tk-kw{color:var(--tk-kw)}.tk-add{color:var(--tk-add)}.tk-del{color:var(--tk-del)}
+.cell pre .copy{position:absolute;top:5px;right:8px;opacity:0;background:var(--menu-bg);border:1px solid var(--border);border-radius:4px;padding:1px 8px;font-size:11px;font-family:var(--ui-font);color:var(--fg);cursor:pointer}
+.cell pre:hover .copy,.cell pre .copy:focus-visible{opacity:1}
+.cell pre:hover .lang{visibility:hidden}
+.cell img.broken{display:inline-block;padding:3px 10px;border:1px dashed var(--border);border-radius:4px;color:var(--fg-dim);font-size:.85em}
+
+/* find */
+::highlight(find){background-color:var(--mark)}
+::highlight(find-cur){background-color:#f0a030;color:#000}
+#find{position:absolute;top:57px;right:22px;z-index:8;display:flex;align-items:center;gap:4px;background:var(--menu-bg);border:1px solid var(--border);border-top:0;border-radius:0 0 5px 5px;box-shadow:0 3px 10px rgba(0,0,0,.35);padding:5px 6px}
+#find[hidden]{display:none}
+#find input{width:200px;background:var(--input-bg);color:var(--fg);border:1px solid var(--input-border);padding:3px 6px;border-radius:2px;font:inherit;outline:none}
+#find input:focus{border-color:var(--accent)}
+#find.none input{border-color:#be1100}
+#findCount{min-width:72px;font-size:12px;color:var(--fg-dim);padding:0 4px;white-space:nowrap}
+
+/* empty state: recent files */
+#watermark .recent{display:flex;flex-direction:column;align-items:center;gap:2px;max-width:80%}
+#watermark .recent .h{font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}
+.lnk{background:none;border:0;color:var(--link);cursor:pointer;padding:2px 6px;border-radius:3px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lnk:hover{text-decoration:underline}
+
+/* dialogs */
+#modal{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh}
+#modal[hidden]{display:none}
+#modal .box{background:var(--menu-bg);color:var(--fg);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,.5);width:min(520px,calc(100vw - 32px));max-height:76vh;display:flex;flex-direction:column}
+#modal .hd{display:flex;justify-content:space-between;align-items:center;padding:10px 12px 10px 18px;font-weight:600;border-bottom:1px solid var(--border)}
+#modal .bd{padding:12px 18px 16px;overflow:auto;line-height:1.6}
+#modal table{width:100%;border-collapse:collapse}
+#modal td{padding:5px 0;border-bottom:1px solid var(--border-soft)}
+#modal tr:last-child td{border-bottom:0}
+#modal td:last-child{text-align:right;white-space:nowrap;padding-left:16px}
+#modal p{margin:0 0 .8em}
+#modal p:last-child{margin-bottom:0}
+#modal .dim{color:var(--fg-dim)}
+
+/* small screens: sidebar becomes an overlay, side-by-side falls back to stacked */
+@media (max-width:719px){
+  #title{display:none}
+  #sidebar{position:fixed;left:48px;top:30px;bottom:22px;width:min(280px,calc(100vw - 60px));z-index:20;box-shadow:4px 0 16px rgba(0,0,0,.4)}
+  .seg button .t{display:none}
+  #actions{padding:0 4px}
+  .tab{min-width:90px}
+  .row .cell{padding:0 14px}
+  .doc.stack .row.pair .cell.zh{margin-left:14px;margin-right:14px;padding-left:12px}
+  #statusbar #stStats,#statusbar #stPairs,#statusbar .si.opt{display:none}
+  #find{right:6px}
+  #find input{width:120px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* print / save as PDF: document only, ink-friendly */
+@media print{
+  @page{margin:16mm 14mm}
+  html,body{height:auto;overflow:visible;background:#fff}
+  #app{display:block;height:auto}
+  #titlebar,#activity,#sidebar,#tabbar,#breadcrumbs,#statusbar,#find,#toast,#drop,#modal,.dropdown,.cell pre .copy{display:none!important}
+  #main,#editor{display:block}
+  #content{overflow:visible;height:auto;background:none}
+  .doc{padding-bottom:0;max-width:none!important}
+  .colhead{position:static;background:none}
+  .row{break-inside:avoid;background:none!important;border-left-color:transparent!important}
+  .row .ln{padding:0;overflow:hidden}
+  .cell h1,.cell h2,.cell h3,.cell h4{break-after:avoid}
+  .cell pre,.cell pre code{white-space:pre-wrap;overflow:visible}
+  .cell a{text-decoration:underline}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="titlebar">
+    <div class="logo">
+      <svg width="16" height="16" viewBox="0 0 16 16"><rect x="1" y="2" width="6.5" height="12" rx="1" fill="#3794ff"/><rect x="8.5" y="2" width="6.5" height="12" rx="1" fill="#4ec9b0"/><path d="M2.8 5h3M2.8 7.5h3M2.8 10h2" stroke="#fff" stroke-width="1"/><path d="M10.3 5h3M10.3 7.5h3M10.3 10h2" stroke="#fff" stroke-width="1"/></svg>
+    </div>
+    <div class="menubar">
+      <div class="menu" data-menu="file">File</div>
+      <div class="menu" data-menu="view">View</div>
+      <div class="menu" data-menu="help">Help</div>
+    </div>
+    <div id="title">Bilingual MD Reader</div>
+  </div>
+
+  <div id="main">
+    <div id="activity">
+      <button class="act active" id="actExplorer" title="Explorer (Ctrl+B)">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 3H7a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z"/><path d="M14 3v4h4"/><path d="M6 7H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2"/></svg>
+      </button>
+      <button class="act" id="actOpen" title="Open File (Ctrl+O)">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M12 10v6M9 13l3-3 3 3"/></svg>
+      </button>
+      <button class="act" id="actStyle" title="Appearance — themes, colors, fonts">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.3-1.7-.4-1.1.1-2.3 1.4-2.3H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10" cy="7" r="1.2" fill="currentColor"/><circle cx="14.5" cy="7" r="1.2" fill="currentColor"/><circle cx="17" cy="11" r="1.2" fill="currentColor"/></svg>
+      </button>
+      <div class="spacer"></div>
+      <button class="act" id="actTheme" title="Toggle Light/Dark Theme">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>
+      </button>
+    </div>
+
+    <div id="sidebar">
+      <div class="sb-title" id="sbTitle">Explorer</div>
+      <div id="viewExplorer">
+      <div class="section" id="secOpen">
+        <div class="sec-head"><span class="chev"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" stroke="currentColor" fill="none" stroke-width="1.3"/></svg></span>Open Editors</div>
+        <div class="sec-body" id="openEditors"></div>
+      </div>
+      <div class="section grow" id="secFolder">
+        <div class="sec-head"><span class="chev"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" stroke="currentColor" fill="none" stroke-width="1.3"/></svg></span><span id="folderName">No Folder Opened</span>
+          <span class="acts">
+            <button class="icon-btn" id="btnOpenFolder2" title="Open Folder"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M1.5 3.5h4l1.5 1.5h7.5v8h-13z"/></svg></button>
+            <button class="icon-btn" id="btnRefreshFolder" title="Refresh Folder"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.5h-2.5"/></svg></button>
+          </span>
+        </div>
+        <div class="sec-body" id="folderTree"></div>
+      </div>
+      <div class="section grow" id="secOutline">
+        <div class="sec-head"><span class="chev"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" stroke="currentColor" fill="none" stroke-width="1.3"/></svg></span>Outline</div>
+        <div class="sec-body" id="outline"></div>
+      </div>
+      </div>
+      <div id="viewStyle"></div>
+    </div>
+
+    <div id="editor">
+      <div id="tabbar">
+        <div id="tabs"></div>
+        <div id="actions">
+          <div class="seg" id="modeSeg">
+            <button data-mode="split" title="Side by side — English left, Chinese right">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"><rect x="1.5" y="2.5" width="13" height="11" rx="1"/><path d="M8 2.5v11"/></svg><span class="t">Side by side</span></button>
+            <button data-mode="stack" title="Interleaved — each English paragraph followed by its Chinese">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"><rect x="1.5" y="2.5" width="13" height="11" rx="1"/><path d="M1.5 8h13"/></svg><span class="t">Stacked</span></button>
+            <button data-mode="en" title="English only">EN</button>
+            <button data-mode="zh" title="Chinese only">中文</button>
+          </div>
+          <div class="seg">
+            <button id="fontDown" title="Smaller text (Ctrl+-)">A−</button>
+            <button id="fontUp" title="Larger text (Ctrl+=)">A+</button>
+          </div>
+        </div>
+      </div>
+      <div id="breadcrumbs"></div>
+      <div id="find" role="search" hidden>
+        <input id="findInput" type="text" placeholder="Find" aria-label="Find in document" spellcheck="false" autocomplete="off">
+        <span id="findCount" aria-live="polite"></span>
+        <button class="icon-btn" data-find="-1" title="Previous match (Shift+Enter)"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 12.5v-9M4 7.5l4-4 4 4" stroke="currentColor" fill="none" stroke-width="1.3"/></svg></button>
+        <button class="icon-btn" data-find="1" title="Next match (Enter)"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 3.5v9M4 8.5l4 4 4-4" stroke="currentColor" fill="none" stroke-width="1.3"/></svg></button>
+        <button class="icon-btn" data-find="close" title="Close (Escape)"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.3"/></svg></button>
+      </div>
+      <div id="content" tabindex="-1"></div>
+    </div>
+  </div>
+
+  <div id="statusbar">
+    <div class="si" id="stLayout"></div>
+    <div class="si" id="stPairs"></div>
+    <div class="si" id="stStats"></div>
+    <div class="fill"></div>
+    <div class="si" id="stWatch"></div>
+    <div class="si click" id="stMode" title="Change view mode"></div>
+    <div class="si" id="stProgress" title="Reading position"></div>
+    <div class="si" id="stFont"></div>
+    <div class="si opt">UTF-8</div>
+    <div class="si opt">Markdown</div>
+  </div>
+</div>
+
+<div class="dropdown" id="dropdown"></div>
+<div id="drop">Drop Markdown files to open</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="modal" hidden></div>
+<input type="file" id="fileInput" accept=".md,.markdown,.mdown,.txt,text/markdown" multiple hidden>
+<input type="file" id="dirInput" webkitdirectory multiple hidden>
+
+<script>
+/* =====================================================================
+   Bilingual MD Reader
+   - Splits Markdown into blocks, detects English vs Chinese per block,
+     pairs each English block with the Chinese block right after it,
+     and renders pairs in aligned grid rows (EN left, 中文 right).
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const VERSION = '2.0';
+const MAC = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
+const kb = s => MAC ? s.replace(/Ctrl\+/g, '⌘').replace(/Alt\+/g, '⌥') : s;   // shortcut labels for this platform
+const narrow = () => innerWidth < 720;
+const slug = s => String(s).toLowerCase().trim().replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s+/g, '-');
+
+/* ---------------- Language detection ---------------- */
+const HAN = /[㐀-䶿一-鿿豈-﫿\u{20000}-\u{2fa1f}]/gu;
+function langOf(text, minSignal = 0) {
+  const t = text
+    .replace(/`[^`]*`/g, '')            // inline code
+    .replace(/\]\([^)]*\)/g, ']')       // link targets
+    .replace(/<[^>]+>/g, '')            // html tags
+    .replace(/https?:\/\/\S+/g, '');    // bare urls
+  const cjk = (t.match(HAN) || []).length;
+  const lat = (t.match(/[A-Za-z]/g) || []).length;
+  const signal = cjk + lat / 5;           // ~5 latin letters ≈ 1 word ≈ 1 Han char
+  if (signal === 0 || signal < minSignal) return 'neutral';
+  return cjk / signal >= 0.3 ? 'zh' : 'en';
+}
+
+/* ---------------- Block splitting ---------------- */
+const RE_FENCE = /^\s{0,3}(`{3,}|~{3,})\s*([^`\s]*)/;
+const RE_HEAD = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
+const RE_HR = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
+const RE_LIST = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
+const RE_TABLE_SEP = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+
+function splitBlocks(src) {
+  const lines = src.split('\n');
+  const blocks = [];
+  let cur = [], fence = null;
+  const flush = () => { if (cur.length) { blocks.push(cur.join('\n')); cur = []; } };
+  for (const line of lines) {
+    if (fence) {
+      cur.push(line);
+      if (line.trim().startsWith(fence) && line.trim().replace(/[`~]/g, '') === '') { fence = null; flush(); }
+      continue;
+    }
+    const f = line.match(RE_FENCE);
+    if (f) { flush(); fence = f[1]; cur.push(line); continue; }
+    if (line.trim() === '') { flush(); continue; }
+    if (RE_HEAD.test(line) || (RE_HR.test(line) && !cur.length)) { flush(); blocks.push(line); continue; }
+    if (RE_HR.test(line) && /^\s*[-=]+\s*$/.test(line) && cur.length === 1 && !RE_LIST.test(cur[0])) {
+      // setext heading
+      const lvl = line.trim()[0] === '=' ? '#' : '##';
+      blocks.push(lvl + ' ' + cur[0].trim()); cur = []; continue;
+    }
+    cur.push(line);
+  }
+  flush();
+  return blocks;
+}
+const isFence = b => RE_FENCE.test(b.split('\n')[0]);
+const isTable = b => { const l = b.split('\n'); return l.length >= 2 && l[0].includes('|') && RE_TABLE_SEP.test(l[1]); };
+
+/* A block like "English line\n中文行" (no blank line between) is split at language changes */
+function splitMixed(b) {
+  if (isFence(b) || isTable(b)) return [b];
+  const lines = b.split('\n');
+  if (lines.length < 2) return [b];
+  const parts = []; let cur = [], curLang = null;
+  for (const l of lines) {
+    const lg = langOf(l, 2.5);
+    if (lg === 'neutral' || curLang === null || lg === curLang) {
+      cur.push(l);
+      if (lg !== 'neutral' && curLang === null) curLang = lg;
+    } else {
+      parts.push(cur.join('\n')); cur = [l]; curLang = lg;
+    }
+  }
+  if (cur.length) parts.push(cur.join('\n'));
+  return parts;
+}
+
+function blockLang(b) {
+  if (isFence(b) || RE_HR.test(b)) return 'neutral';
+  if (/^\s*(!\[[^\]]*\]\([^)]*\)\s*)+$/.test(b)) return 'neutral';
+  return langOf(b);
+}
+
+function parseItems(src) {
+  src = src.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+  const fm = src.match(/^---\n[\s\S]*?\n(---|\.\.\.)\n/);
+  if (fm) src = src.slice(fm[0].length);
+  const items = [];
+  for (const b of splitBlocks(src))
+    for (const p of splitMixed(b)) items.push({ md: p, lang: blockLang(p) });
+  return items;
+}
+
+/* Pair EN → ZH. Returns rows: {type:'pair'|'en'|'zh'|'full', en, zh, full} */
+function pairUp(items, first) {
+  const second = first === 'en' ? 'zh' : 'en', rows = [];
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i], nx = items[i + 1];
+    if (it.lang === first && nx && nx.lang === second) { rows.push({ type: 'pair', [first]: it, [second]: nx }); i++; }
+    else if (it.lang === 'en') rows.push({ type: 'en', en: it });
+    else if (it.lang === 'zh') rows.push({ type: 'zh', zh: it });
+    else rows.push({ type: 'full', full: it });
+  }
+  return rows;
+}
+/* Tries both orders (original first / translation first) and keeps whichever pairs more blocks. */
+function buildRows(items) {
+  const count = r => r.filter(x => x.type === 'pair').length;
+  const a = pairUp(items, 'en'), b = pairUp(items, 'zh');
+  const lead = (items.find(i => i.lang !== 'neutral') || {}).lang;
+  const zhFirst = count(b) > count(a) || (count(b) === count(a) && count(b) > 0 && lead === 'zh');
+  const rows = zhFirst ? b : a, pairs = count(rows);
+  const texts = items.filter(i => i.lang !== 'neutral').length;
+  const bilingual = pairs >= 1 && pairs * 2 >= texts * 0.5;
+  return { rows, pairs, unpaired: rows.filter(r => r.type === 'en' || r.type === 'zh').length, bilingual, order: zhFirst ? 'zh' : 'en' };
+}
+
+/* ---------------- Markdown → HTML ---------------- */
+function safeUrl(u) {
+  u = u.replace(/&amp;/g, '&');
+  if (/^\s*(javascript|vbscript|data:(?!image\/))/i.test(u)) return '#';
+  return esc(u);
+}
+function linkOpen(h) {
+  const ext = /^([a-z][a-z0-9+.-]*:|\/\/)/i.test(h);
+  return `<a href="${safeUrl(h)}"${ext ? ' target="_blank" rel="noopener noreferrer"' : ' data-local'}>`;
+}
+/* Finished HTML (code spans, link/image tags, escaped characters) is parked in `stash` so the
+   emphasis rules below can never reach inside a URL or attribute. */
+function inline(s) {
+  const stash = [];
+  const keep = h => '\u0000' + (stash.push(h) - 1) + '\u0000';
+  const attr = t => t.replace(/\u0000(\d+)\u0000/g, (_, i) => stash[i]).replace(/<[^>]+>/g, '');
+  s = s.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, (_, a, c) => keep(`<code>${esc(c.trim())}</code>`));
+  s = s.replace(/\\([\\`*_{}\[\]()#+\-.!|~=<>])/g, (_, c) => keep(esc(c)));
+  s = esc(s);
+  s = s.replace(/!\[([^\]]*)\]\(\s*([^)\s]+)(?:\s+&quot;[^)]*&quot;)?\s*\)/g, (_, alt, u) => keep(`<img alt="${attr(alt)}" src="${safeUrl(attr(u))}" loading="lazy">`));
+  s = s.replace(/\[([^\]]+)\]\(\s*([^)\s]+)(?:\s+&quot;[^)]*&quot;)?\s*\)/g, (_, t, h) => keep(linkOpen(attr(h))) + t + '</a>');
+  s = s.replace(/&lt;(https?:\/\/[^\s&]+)&gt;/g, (_, u) => keep(`<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`));
+  s = s.replace(/(^|[\s(（])(https?:\/\/[^\s<)）\u0000]+)/g, (_, p, u) => {
+    const tail = (u.match(/[.,;:!?。，；：！？]+$/) || [''])[0];
+    if (tail) u = u.slice(0, -tail.length);
+    return p + keep(`<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`) + tail;
+  });
+  s = s.replace(/\*\*\*(?!\s)(.+?)\*\*\*/g, '<strong><em>$1</em></strong>');
+  s = s.replace(/\*\*(?!\s)(.+?)\*\*|__(?!\s)(.+?)__/g, (_, a, b) => `<strong>${a || b}</strong>`);
+  s = s.replace(/(^|[^*\w])\*(?![\s*])(.+?)\*(?!\*)/g, '$1<em>$2</em>');
+  s = s.replace(/(^|[^\w])_(?![\s_])(.+?)_(?!\w)/g, '$1<em>$2</em>');
+  s = s.replace(/~~(.+?)~~/g, '<del>$1</del>');
+  s = s.replace(/==(.+?)==/g, '<mark>$1</mark>');
+  for (let guard = 0; guard < 8 && /\u0000\d+\u0000/.test(s); guard++) s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => stash[i] ?? '');
+  return s;
+}
+const endsCJK = s => /[　-〿㐀-鿿＀-￯]$/.test(s);
+const startsCJK = s => /^[　-〿㐀-鿿＀-￯]/.test(s);
+function joinLines(lines) {
+  let out = '';
+  lines.forEach((l, i) => {
+    const hard = /( {2,}|\\)$/.test(l);
+    let t = l.replace(/\\$/, '').trim();
+    if (i === 0) out = t;
+    else out += (endsCJK(out) && startsCJK(t) ? '' : ' ') + t;
+    if (hard && i < lines.length - 1) out += '\u0002';
+  });
+  return out;
+}
+const withBreaks = s => inline(s).replace(/\u0002\s?/g, '<br>');
+
+function renderList(lines) {
+  const items = [];
+  for (const l of lines) {
+    const m = l.match(RE_LIST);
+    if (m) items.push({ ind: m[1].replace(/\t/g, '    ').length, ord: /\d/.test(m[2]), start: parseInt(m[2], 10), lines: [m[3]] });
+    else if (items.length) items[items.length - 1].lines.push(l.trim());
+  }
+  let html = ''; const stack = [];
+  for (const it of items) {
+    while (stack.length > 1 && it.ind < stack[stack.length - 1].ind) html += `</li></${stack.pop().tag}>`;
+    const top = stack[stack.length - 1];
+    if (!top || it.ind > top.ind + 1) {
+      const tag = it.ord ? 'ol' : 'ul';
+      stack.push({ ind: it.ind, tag });
+      html += `<${tag}${it.ord && it.start !== 1 ? ` start="${it.start}"` : ''}>`;
+    } else html += '</li>';
+    let t = joinLines(it.lines), cb = '';
+    const tm = t.match(/^\[([ xX])\]\s+(.*)$/);
+    if (tm) { cb = `<input type="checkbox" disabled ${tm[1] !== ' ' ? 'checked' : ''}>`; t = tm[2]; }
+    html += `<li${cb ? ' class="task"' : ''}>${cb}${withBreaks(t)}`;
+  }
+  while (stack.length) html += `</li></${stack.pop().tag}>`;
+  return html;
+}
+
+function renderTable(lines) {
+  const cells = l => l.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map(c => c.trim());
+  const al = cells(lines[1]).map(c => c.startsWith(':') && c.endsWith(':') ? 'center' : c.endsWith(':') ? 'right' : c.startsWith(':') ? 'left' : '');
+  const st = i => al[i] ? ` style="text-align:${al[i]}"` : '';
+  let h = '<table><thead><tr>' + cells(lines[0]).map((c, i) => `<th${st(i)}>${inline(c)}</th>`).join('') + '</tr></thead><tbody>';
+  for (const l of lines.slice(2)) h += '<tr>' + cells(l).map((c, i) => `<td${st(i)}>${inline(c)}</td>`).join('') + '</tr>';
+  return h + '</tbody></table>';
+}
+
+/* Small dependency-free highlighter: comments, strings, numbers, common keywords. */
+const HL_KW = new Set('abstract and as async await break case catch class const continue def default defer del do elif else enum except export extends false final finally fn for from func function go if impl implements import in interface is lambda let match mut new nil none not null or package pass private protected pub public raise return select self static struct super switch then this throw trait true try type typeof undefined use using var void where while with yield None True False NULL SELECT FROM WHERE INSERT UPDATE DELETE CREATE TABLE JOIN ON GROUP ORDER BY AS AND OR NOT'.split(' '));
+const HL_HASH = /^(py|python|sh|bash|zsh|shell|yaml|yml|toml|rb|ruby|r|pl|perl|ini|conf|dockerfile|makefile|make|ps1|powershell|nginx|elixir)$/;
+const HL_SKIP = /^(|text|txt|plain|plaintext|markdown|md|output|console|log|csv)$/;
+function highlight(code, lang) {
+  lang = (lang || '').toLowerCase();
+  if (HL_SKIP.test(lang) || code.length > 80000) return esc(code);
+  if (lang === 'diff' || lang === 'patch') return code.split('\n').map(l => {
+    const c = l[0] === '+' ? 'tk-add' : l[0] === '-' ? 'tk-del' : l[0] === '@' ? 'tk-kw' : '';
+    return c ? `<span class="${c}">${esc(l)}</span>` : esc(l);
+  }).join('\n');
+  const markup = /^(html?|xml|svg|vue|xhtml)$/.test(lang);
+  const com = markup ? '<!--[\\s\\S]*?-->' : HL_HASH.test(lang) ? '#.*' : /^(sql|lua|haskell|hs)$/.test(lang) ? '--.*|\\/\\*[\\s\\S]*?\\*\\/' : lang === 'css' ? '\\/\\*[\\s\\S]*?\\*\\/' : '\\/\\/.*|\\/\\*[\\s\\S]*?\\*\\/';
+  const str = '"(?:\\\\.|[^"\\\\\\n])*"|\'(?:\\\\.|[^\'\\\\\\n])*\'|`(?:\\\\.|[^`\\\\])*`';
+  const num = '\\b0x[\\da-fA-F]+\\b|\\b\\d[\\d_]*(?:\\.\\d+)?(?:[eE][+-]?\\d+)?\\b';
+  const word = markup ? '<\\/?[A-Za-z][\\w:-]*|\\/?>' : '\\b[A-Za-z_]\\w*\\b';
+  const re = new RegExp(`(${com})|(${str})|(${num})|(${word})`, 'g');
+  let out = '', last = 0, m;
+  while ((m = re.exec(code))) {
+    out += esc(code.slice(last, m.index)); last = re.lastIndex;
+    const cls = m[1] ? 'tk-com' : m[2] ? 'tk-str' : m[3] ? 'tk-num' : (markup || HL_KW.has(m[4])) ? 'tk-kw' : '';
+    out += cls ? `<span class="${cls}">${esc(m[0])}</span>` : esc(m[0]);
+  }
+  return out + esc(code.slice(last));
+}
+
+function renderBlock(md) {
+  const lines = md.split('\n');
+  let m;
+  if ((m = lines[0].match(RE_FENCE))) {
+    let body = lines.slice(1);
+    if (body.length && /^\s*(`{3,}|~{3,})\s*$/.test(body[body.length - 1])) body.pop();
+    return `<pre>${m[2] ? `<span class="lang">${esc(m[2])}</span>` : ''}<button class="copy" data-copy title="Copy code">Copy</button><code>${highlight(body.join('\n'), m[2])}</code></pre>`;
+  }
+  if (lines.length === 1 && (m = lines[0].match(RE_HEAD))) {
+    const n = m[1].length; return `<h${n}>${inline(m[2])}</h${n}>`;
+  }
+  if (lines.length === 1 && RE_HR.test(lines[0])) return '<hr>';
+  if (isTable(md)) return renderTable(lines);
+  if (lines.every(l => /^\s*>/.test(l) || !l.trim()) || /^\s*>/.test(lines[0])) {
+    const inner = lines.map(l => l.replace(/^\s*>\s?/, '')).join('\n');
+    return `<blockquote>${renderMarkdown(inner)}</blockquote>`;
+  }
+  if (RE_LIST.test(lines[0])) return renderList(lines);
+  return `<p>${withBreaks(joinLines(lines))}</p>`;
+}
+const renderMarkdown = src => splitBlocks(src).map(renderBlock).join('');
+const headingOf = md => { const m = md.split('\n')[0].match(RE_HEAD); return m && md.indexOf('\n') < 0 ? { level: m[1].length, text: m[2].replace(/[*_`~=]/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1') } : null; };
+
+/* ---------------- App state ---------------- */
+const LS = 'bimd-reader-v1';
+const STYLE_DEFAULT = { preset: 'dark-plus', enFont: 'system', enCustom: '', zhFont: 'yahei', zhCustom: '', zhScale: 100, lhEn: 1.65, lhZh: 1.85, rowGap: 8, maxw: 1000, align: 'left', colors: {}, lineNumbers: true, rowLines: false, zhTint: false };
+const freshStyle = () => ({ ...STYLE_DEFAULT, colors: {} });
+const state = { tabs: [], active: -1, mode: 'split', fs: 15, split: 0.5, sidebar: true, sideView: 'explorer', folder: null, style: freshStyle() };
+let uid = 1, untitled = 0, firstRun = true, legacyTabs = null, recent = [], pendingFolder = null;
+let currentHeadings = [];
+const cur = () => state.tabs[state.active];
+
+/* ---------------- Storage ----------------
+   Settings live in localStorage. Open documents, file handles and recent files live in IndexedDB:
+   it has room for large files, and stored handles let live reload and recents survive a restart.
+   Every access is guarded so the reader still works where storage is blocked (private windows,
+   sandboxed previews). */
+const idb = {
+  db: null,
+  open() {
+    return this.db || (this.db = new Promise((res, rej) => {
+      const r = indexedDB.open('bimd-reader', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => res(r.result);
+      r.onerror = r.onblocked = () => rej(r.error || new Error('IndexedDB unavailable'));
+    }));
+  },
+  async get(k) {
+    const db = await this.open();
+    return new Promise((res, rej) => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  },
+  async set(k, v) {
+    const db = await this.open();
+    return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = () => res(); tx.onerror = tx.onabort = () => rej(tx.error); });
+  },
+};
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+
+function loadState() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) {}
+  firstRun = !s; s = s || {};
+  Object.assign(state, {
+    mode: ['split', 'stack', 'en', 'zh'].includes(s.mode) ? s.mode : 'split', fs: +s.fs || 15, split: +s.split || 0.5,
+    sidebar: s.sidebar !== false, sideView: s.sideView === 'style' ? 'style' : 'explorer', active: Number.isInteger(s.active) ? s.active : -1,
+  });
+  state.style = { ...freshStyle(), ...(s.style || {}), colors: { ...((s.style && s.style.colors) || {}) } };
+  if (!s.style && s.theme === 'light') state.style.preset = 'light-plus';
+  if (firstRun) {
+    if (matchMedia('(prefers-color-scheme: light)').matches) state.style.preset = 'light-plus';
+    if (narrow()) state.sidebar = false;
+  }
+  if (Array.isArray(s.tabs)) legacyTabs = s.tabs;   // saved by v1: migrated to IndexedDB on first save
+}
+async function loadSession() {
+  let tabs = null;
+  try {
+    await withTimeout((async () => {
+      const s = await idb.get('session'); if (s && Array.isArray(s.tabs)) tabs = s.tabs;
+      const r = await idb.get('recent'); if (Array.isArray(r)) recent = r.filter(x => x && x.handle);
+      const f = await idb.get('folder'); if (f && f.handle) pendingFolder = f;
+    })(), 2000);
+  } catch (e) {}
+  if (!tabs) { try { tabs = JSON.parse(localStorage.getItem(LS + '-tabs') || 'null'); } catch (e) {} }
+  if (!Array.isArray(tabs)) tabs = legacyTabs || [];
+  state.tabs = tabs.filter(t => t && typeof t.text === 'string' && t.name).map(t => ({
+    id: uid++, name: t.name, path: t.path, text: t.welcome ? WELCOME : t.text, scroll: t.scroll || 0, welcome: t.welcome,
+    handle: t.handle || undefined, lastMod: t.lastMod, paused: !!t.handle,
+  }));
+  for (const t of state.tabs) {
+    const m = /^Untitled-(\d+)\.md$/.exec(t.name); if (m) untitled = Math.max(untitled, +m[1]);
+    // The browser may still remember the read permission; otherwise live reload stays paused until clicked.
+    if (t.handle) { try { if (await t.handle.queryPermission({ mode: 'read' }) === 'granted') t.paused = false; } catch (e) {} }
+  }
+  state.active = Math.min(state.active, state.tabs.length - 1);
+}
+let saveTimer;
+function saveState() { clearTimeout(saveTimer); saveTimer = setTimeout(persist, 300); }
+function persist() {
+  const t = cur(); if (t) t.scroll = $('#content').scrollTop;
+  try {
+    localStorage.setItem(LS, JSON.stringify({ v: 2, mode: state.mode, fs: state.fs, split: state.split, sidebar: state.sidebar, sideView: state.sideView, style: state.style, active: state.active }));
+  } catch (e) {}
+  const tabs = state.tabs.map(t => ({ name: t.name, path: t.path, text: t.welcome ? '' : t.text, scroll: t.scroll, welcome: t.welcome, handle: t.handle, lastMod: t.lastMod }));
+  idb.set('session', { tabs }).then(() => { try { localStorage.removeItem(LS + '-tabs'); } catch (e) {} }, () => {
+    try { localStorage.setItem(LS + '-tabs', JSON.stringify(tabs.map(({ handle, ...rest }) => rest))); } catch (e) {}
+  });
+}
+addEventListener('pagehide', () => { clearTimeout(saveTimer); persist(); });
+
+/* ---------------- Tabs / files ---------------- */
+function addTab(t) {
+  const key = t.path || t.name;
+  const existing = state.tabs.findIndex(x => (x.path || x.name) === key);
+  if (existing >= 0) { Object.assign(state.tabs[existing], t); activate(existing); return; }
+  state.tabs.push({ id: uid++, scroll: 0, ...t });
+  activate(state.tabs.length - 1);
+}
+function activate(i) {
+  const prev = cur(); if (prev) prev.scroll = $('#content').scrollTop;
+  state.active = i;
+  renderAll();
+  const t = cur(); if (t) $('#content').scrollTop = t.scroll || 0;
+  saveState();
+}
+function closeTab(i) {
+  if (i < 0 || i >= state.tabs.length) return;
+  state.tabs.splice(i, 1);
+  if (state.active >= state.tabs.length) state.active = state.tabs.length - 1;
+  else if (i < state.active) state.active--;
+  renderAll();
+  const t = cur(); if (t) $('#content').scrollTop = t.scroll || 0;
+  saveState();
+}
+
+const MAX_BYTES = 20 * 1024 * 1024;
+const RE_MD = /\.(md|markdown|mdown|mkd)$/i;
+async function openFromFile(f, extra = {}) {
+  if (f.size > MAX_BYTES) { toast(`“${f.name}” is larger than 20 MB and was not opened`); return false; }
+  try {
+    addTab({ name: f.name, path: f.name, text: await f.text(), lastMod: f.lastModified, paused: false, ...extra });
+    if (extra.handle) await noteRecent(f.name, extra.handle);
+    return true;
+  } catch (e) { toast(`Could not read “${f.name}”`); return false; }
+}
+async function openFile() {
+  if (window.showOpenFilePicker) {
+    try {
+      const hs = await showOpenFilePicker({ multiple: true, types: [{ description: 'Markdown', accept: { 'text/markdown': ['.md', '.markdown', '.mdown', '.mkd', '.txt'] } }] });
+      for (const h of hs) await openFromFile(await h.getFile(), { handle: h });
+      return;
+    } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  $('#fileInput').click();
+}
+$('#fileInput').addEventListener('change', async e => {
+  for (const f of [...e.target.files]) await openFromFile(f);
+  e.target.value = '';
+});
+
+/* Pasted or clipboard text opens as an untitled document. */
+function openText(txt) { const name = `Untitled-${++untitled}.md`; addTab({ name, path: name, text: txt }); toast(`Opened pasted text as ${name}`); }
+async function openClipboard() {
+  try { const txt = await navigator.clipboard.readText(); if (txt.trim()) openText(txt); else toast('The clipboard has no text'); }
+  catch (e) { toast(`Clipboard access was blocked — press ${kb('Ctrl+V')} in the window instead`); }
+}
+addEventListener('paste', e => {
+  if (e.target.closest && e.target.closest('input,textarea,select')) return;
+  const txt = e.clipboardData && e.clipboardData.getData('text/plain');
+  if (txt && txt.trim()) { e.preventDefault(); openText(txt); }
+});
+
+/* Recent files (needs file handles, i.e. Chrome / Edge). */
+async function ensurePermission(h) {
+  if (!h.queryPermission) return true;
+  if (await h.queryPermission({ mode: 'read' }) === 'granted') return true;
+  return (await h.requestPermission({ mode: 'read' })) === 'granted';
+}
+async function noteRecent(name, handle) {
+  const keepList = [];
+  for (const r of recent) { let same = false; try { same = await r.handle.isSameEntry(handle); } catch (e) {} if (!same) keepList.push(r); }
+  recent = [{ name, handle }, ...keepList].slice(0, 8);
+  idb.set('recent', recent).catch(() => {});
+}
+async function openRecent(i) {
+  const r = recent[i]; if (!r) return;
+  try {
+    if (!(await ensurePermission(r.handle))) { toast(`Permission to read “${r.name}” was not granted`); return; }
+    await openFromFile(await r.handle.getFile(), { handle: r.handle });
+  } catch (e) {
+    recent = recent.filter(x => x !== r); idb.set('recent', recent).catch(() => {});
+    toast(`“${r.name}” could not be opened — it may have been moved or deleted`);
+    if (!cur()) renderDoc(false);
+  }
+}
+function clearRecent() { recent = []; idb.set('recent', recent).catch(() => {}); if (!cur()) renderDoc(false); toast('Recent files cleared'); }
+
+async function walkDir(dh, prefix, depth) {
+  const out = [];
+  for await (const [name, h] of dh.entries()) {
+    if (name.startsWith('.') || name === 'node_modules') continue;
+    if (h.kind === 'directory') {
+      if (depth < 8) { const ch = await walkDir(h, prefix + name + '/', depth + 1); if (ch.length) out.push({ name, path: prefix + name, dir: true, children: ch, open: depth < 1 }); }
+    } else if (RE_MD.test(name)) out.push({ name, path: prefix + name, handle: h });
+  }
+  return sortTree(out);
+}
+const sortTree = arr => arr.sort((a, b) => (b.dir ? 1 : 0) - (a.dir ? 1 : 0) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+const blobCache = new Map();   // folder-relative path → blob: URL for local images
+function dropBlobs() { blobCache.forEach(u => URL.revokeObjectURL(u)); blobCache.clear(); }
+async function setFolder(handle) {
+  dropBlobs();
+  state.folder = { name: handle.name, handle, tree: await walkDir(handle, handle.name + '/', 0) };
+  pendingFolder = null;
+  idb.set('folder', { name: handle.name, handle }).catch(() => {});
+  renderSidebar(); resolveImages();
+}
+async function openFolder() {
+  if (window.showDirectoryPicker) {
+    try { const d = await showDirectoryPicker(); await setFolder(d); toast(`Opened folder “${d.name}”`); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  $('#dirInput').click();
+}
+async function restoreFolder() {
+  const p = pendingFolder; if (!p) return;
+  try {
+    if (await ensurePermission(p.handle)) await setFolder(p.handle);
+    else toast('Folder access was not granted');
+  } catch (e) { closeFolder(); toast(`“${p.name}” is no longer available`); }
+}
+function closeFolder() { dropBlobs(); state.folder = null; pendingFolder = null; idb.set('folder', null).catch(() => {}); renderSidebar(); }
+async function refreshFolder() {
+  if (!state.folder?.handle) return;
+  try { dropBlobs(); state.folder.tree = await walkDir(state.folder.handle, state.folder.name + '/', 0); renderSidebar(); resolveImages(); toast('Folder refreshed'); }
+  catch (e) { toast('Could not read the folder'); }
+}
+$('#dirInput').addEventListener('change', e => {
+  const all = [...e.target.files];
+  const files = all.filter(f => RE_MD.test(f.name) && !/(^|\/)(\.[^/]+|node_modules)\//.test(f.webkitRelativePath));
+  e.target.value = '';
+  if (!files.length) { toast('No Markdown files found in that folder'); return; }
+  const root = { children: [] };
+  for (const f of files) {
+    const parts = f.webkitRelativePath.split('/');
+    let node = root;
+    for (let i = 1; i < parts.length - 1; i++) {
+      let ch = node.children.find(c => c.dir && c.name === parts[i]);
+      if (!ch) { ch = { name: parts[i], path: parts.slice(0, i + 1).join('/'), dir: true, children: [], open: i < 2 }; node.children.push(ch); }
+      node = ch;
+    }
+    node.children.push({ name: f.name, path: f.webkitRelativePath, file: f });
+  }
+  const sortRec = a => { sortTree(a); a.forEach(n => n.children && sortRec(n.children)); };
+  sortRec(root.children);
+  dropBlobs();
+  state.folder = { name: files[0].webkitRelativePath.split('/')[0], tree: root.children, files: new Map(all.map(f => [f.webkitRelativePath, f])) };
+  pendingFolder = null; idb.set('folder', null).catch(() => {});
+  renderSidebar(); resolveImages();
+});
+function findNode(arr, path) { for (const n of arr) { if (n.path === path) return n; if (n.children) { const r = findNode(n.children, path); if (r) return r; } } return null; }
+async function openNode(n) {
+  try {
+    if (n.handle) await openFromFile(await n.handle.getFile(), { handle: n.handle, path: n.path });
+    else if (n.file) await openFromFile(n.file, { path: n.path });
+  } catch (e) { toast(`Could not open “${n.name}”`); }
+  if (narrow() && state.sidebar) { state.sidebar = false; applySidebar(); }
+}
+async function reloadActive() {
+  const t = cur(); if (!t) return;
+  if (!t.handle) { toast('This document has no live link to a file — open it again with File › Open File…'); return; }
+  try {
+    if (t.paused) {
+      if (!(await ensurePermission(t.handle))) { toast('Permission to read the file was not granted'); return; }
+      t.paused = false;
+    }
+    const f = await t.handle.getFile(); t.text = await f.text(); t.lastMod = f.lastModified;
+    renderDoc(true); toast('Reloaded from disk'); saveState();
+  } catch (e) { toast(`Could not read “${t.name}” — it may have been moved or deleted`); }
+}
+
+/* Live reload: when the open file changes on disk (e.g. you edit it in VS Code), re-render. */
+setInterval(async () => {
+  const t = cur();
+  if (!t || !t.handle || t.paused || document.hidden) return;
+  try {
+    const f = await t.handle.getFile();
+    if (f.lastModified === t.lastMod) return;
+    t.lastMod = f.lastModified; t.text = await f.text();
+    if (cur() === t) { renderDoc(true); toast('File changed on disk — updated'); }
+    saveState();
+  } catch (e) { if (e && e.name === 'NotAllowedError') { t.paused = true; renderStatus(); } }
+}, 1500);
+
+/* ---------------- Local images and links (resolved inside the open folder) ---------------- */
+function resolvePath(base, rel) {
+  const out = base.split('/').slice(0, -1);
+  for (const seg of decodeURI(rel).split('/')) { if (seg === '..') out.pop(); else if (seg && seg !== '.') out.push(seg); }
+  return out.join('/');
+}
+async function folderFile(path) {
+  const f = state.folder; if (!f) return null;
+  if (f.files) return f.files.get(path) || null;
+  const parts = path.split('/');
+  if (!f.handle || parts.shift() !== f.name || !parts.length) return null;
+  try {
+    let d = f.handle;
+    for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p);
+    return await (await d.getFileHandle(parts[parts.length - 1])).getFile();
+  } catch (e) { return null; }
+}
+async function resolveImages() {
+  const t = cur(); if (!t || !state.folder) return;
+  for (const img of document.querySelectorAll('#content img')) {
+    const src = img.getAttribute('src');
+    if (!src || /^([a-z][a-z0-9+.-]*:|\/\/|#)/i.test(src)) continue;
+    let p; try { p = resolvePath(t.path || t.name, src.split(/[?#]/)[0]); } catch (e) { continue; }
+    let url = blobCache.get(p);
+    if (!url) { const f = await folderFile(p); if (!f) continue; url = URL.createObjectURL(f); blobCache.set(p, url); }
+    img.src = url;
+  }
+}
+function followLocal(href) {
+  const t = cur(); if (!t) return;
+  let [file, frag = ''] = href.split('#');
+  try { frag = decodeURIComponent(frag); } catch (e) {}
+  if (!file) {
+    const h = currentHeadings.find(x => x.slugs.includes(slug(frag)));
+    if (h) scrollToRow(h.row); else toast('That heading is not in this document');
+    return;
+  }
+  if (!state.folder) { toast('Open the containing folder (File › Open Folder…) to follow links between files'); return; }
+  let p; try { p = resolvePath(t.path || t.name, file); } catch (e) { return; }
+  const n = findNode(state.folder.tree, p);
+  if (n && !n.dir) openNode(n); else toast(`“${file}” was not found in the open folder`);
+}
+
+/* ---------------- Rendering ---------------- */
+function renderAll() {
+  applyStyle(); applySidebar();
+  renderTabs(); renderSidebar(); renderDoc(false); renderStatus();
+}
+
+function renderTabs() {
+  $('#tabs').innerHTML = state.tabs.map((t, i) => `
+    <div class="tab${i === state.active ? ' active' : ''}" data-i="${i}" title="${esc(t.path || t.name)}">
+      <span class="md-ic">M↓</span><span class="nm">${esc(t.name)}</span>
+      <button class="close" data-close="${i}" title="Close (${kb('Alt+W')})" aria-label="Close tab"><svg width="14" height="14" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.3"/></svg></button>
+    </div>`).join('');
+  const t = cur();
+  $('#title').textContent = t ? `${t.name} — Bilingual MD Reader` : 'Bilingual MD Reader';
+  document.title = $('#title').textContent;
+}
+
+function treeHTML(arr, depth) {
+  return arr.map(n => {
+    const pad = `style="padding-left:${8 + depth * 12}px"`;
+    if (n.dir) return `<div class="item" data-dir="${esc(n.path)}" ${pad}><span class="ic">${n.open ? '▾' : '▸'}</span><span class="nm">${esc(n.name)}</span></div>` + (n.open ? treeHTML(n.children, depth + 1) : '');
+    const act = cur() && (cur().path === n.path);
+    return `<div class="item${act ? ' active' : ''}" data-file="${esc(n.path)}" ${pad}><span class="ic md-ic">M↓</span><span class="nm">${esc(n.name)}</span></div>`;
+  }).join('');
+}
+
+function renderSidebar() {
+  $('#openEditors').innerHTML = state.tabs.length
+    ? state.tabs.map((t, i) => `<div class="item${i === state.active ? ' active' : ''}" data-i="${i}" style="padding-left:20px"><span class="ic md-ic">M↓</span><span class="nm">${esc(t.name)}</span>${t.path && t.path !== t.name ? `<span class="sub">${esc(t.path.split('/').slice(0, -1).join('/'))}</span>` : ''}<span class="x" data-close="${i}">✕</span></div>`).join('')
+    : '<div class="empty-note">No open editors.</div>';
+  if (state.folder) {
+    $('#folderName').textContent = state.folder.name;
+    $('#folderTree').innerHTML = treeHTML(state.folder.tree, 0) || '<div class="empty-note">No Markdown files in this folder.</div>';
+  } else if (pendingFolder) {
+    $('#folderName').textContent = pendingFolder.name;
+    $('#folderTree').innerHTML = `<div class="empty-note">“${esc(pendingFolder.name)}” was open last time. The browser asks for your OK before the reader can read it again.</div>
+      <button class="btn" data-cmd="restoreFolder">Reopen Folder</button><button class="btn ghost" data-cmd="openFolder">Open Another Folder</button>`;
+  } else {
+    $('#folderName').textContent = 'No Folder Opened';
+    $('#folderTree').innerHTML = `<div class="empty-note">Open a folder to browse its Markdown files, or drop .md files anywhere in the window.</div>
+      <button class="btn" data-cmd="openFolder">Open Folder</button><button class="btn" data-cmd="openFile">Open File</button>`;
+  }
+  renderOutline();
+}
+
+function renderOutline() {
+  $('#outline').innerHTML = currentHeadings.length
+    ? currentHeadings.map(h => `<div class="item" data-row="${h.row}" style="padding-left:${8 + (h.level - 1) * 12}px" title="${esc(h.en || h.zh)}"><span class="ic" style="color:#c586c0">#</span><span class="nm">${esc(h.en || h.zh)}</span>${h.en && h.zh ? `<span class="sub">${esc(h.zh)}</span>` : ''}</div>`).join('')
+    : '<div class="empty-note">No headings in this document.</div>';
+}
+
+let lastStats = null;
+/* Side by side needs room: on narrow windows it is shown stacked (the setting itself is kept). */
+const effMode = () => state.mode === 'split' && narrow() ? 'stack' : state.mode;
+function docStats(items) {
+  let w = 0, h = 0;
+  for (const it of items) {
+    if (isFence(it.md)) continue;
+    h += (it.md.match(HAN) || []).length;
+    w += (it.md.replace(HAN, ' ').match(/[A-Za-z0-9À-ɏ][\w'’-]*/g) || []).length;
+  }
+  return { w, h };
+}
+function renderDoc(keepScroll) {
+  const content = $('#content');
+  const t = cur();
+  const scroll = content.scrollTop;
+  currentHeadings = [];
+  if (!t) {
+    lastStats = null;
+    const keys = (...k) => k.map(x => `<kbd>${MAC ? x.replace('Ctrl', '⌘').replace('Alt', '⌥') : x}</kbd>`).join(' + ');
+    content.innerHTML = `<div id="watermark">
+      <svg class="big" width="160" height="160" viewBox="0 0 16 16"><rect x="1" y="2" width="6.5" height="12" rx="1" fill="currentColor"/><rect x="8.5" y="2" width="6.5" height="12" rx="1" fill="currentColor"/></svg>
+      <table>
+        <tr><td>Open File</td><td>${keys('Ctrl', 'O')}</td></tr>
+        <tr><td>Find in Document</td><td>${keys('Ctrl', 'F')}</td></tr>
+        <tr><td>Toggle Sidebar</td><td>${keys('Ctrl', 'B')}</td></tr>
+        <tr><td>Switch View</td><td>${keys('Alt', '1')}–<kbd>4</kbd></td></tr>
+        <tr><td>Open Files</td><td>Drop .md files or paste text</td></tr>
+      </table>
+      ${recent.length ? `<div class="recent"><div class="h">Recent</div>${recent.map((r, i) => `<button class="lnk" data-recent="${i}">${esc(r.name)}</button>`).join('')}</div>` : ''}
+      </div>`;
+    $('#breadcrumbs').innerHTML = '';
+    renderOutline(); renderStatus(); runFind(true);
+    return;
+  }
+  const items = parseItems(t.text);
+  const res = buildRows(items);
+  res.stats = docStats(items);
+  lastStats = res;
+  const bi = res.bilingual;
+  const mode = bi ? effMode() : 'single';
+  let n = 0;
+  const cell = (it, cls) => it ? `<div class="cell ${cls}" lang="${cls === 'zh' ? 'zh-CN' : 'en'}">${renderBlock(it.md)}</div>` : `<div class="cell ${cls} empty"></div>`;
+  let html = `<div class="doc ${mode}" id="doc" style="--l:${state.split}fr;--r:${1 - state.split}fr">`;
+  if (bi) html += `<div class="colhead"><div></div><div class="lbl"><span class="dot" style="background:#3794ff"></span>English</div><div class="divider" title="Drag to resize · double-click to reset"></div><div class="lbl"><span class="dot" style="background:#4ec9b0"></span>中文</div></div>`;
+  const rowsSrc = bi ? res.rows : items.map(it => ({ type: 'full', full: it }));
+  for (const r of rowsSrc) {
+    n++;
+    const id = 'r' + n;
+    const hEn = r.en && headingOf(r.en.md), hZh = r.zh && headingOf(r.zh.md), hF = r.full && headingOf(r.full.md);
+    if (hEn || hZh || hF) currentHeadings.push({ row: id, level: (hEn || hZh || hF).level, en: hEn ? hEn.text : (hF ? hF.text : ''), zh: hZh ? hZh.text : '', slugs: [hEn, hZh, hF].filter(Boolean).map(h => slug(h.text)) });
+    if (r.type === 'full') {
+      html += `<div class="row full" id="${id}"><div class="ln">${n}</div><div class="cell ${r.full.lang}" lang="${r.full.lang === 'zh' ? 'zh-CN' : 'en'}">${renderBlock(r.full.md)}</div></div>`;
+    } else {
+      const cls = r.type === 'pair' ? 'pair' : r.type === 'en' ? 'only-en' : 'only-zh';
+      html += `<div class="row ${cls}" id="${id}"><div class="ln">${n}</div>${cell(r.en, 'en')}<div class="divider"></div>${cell(r.zh, 'zh')}</div>`;
+    }
+  }
+  html += '</div>';
+  content.innerHTML = html;
+  if (keepScroll) content.scrollTop = scroll;
+  renderOutline(); renderStatus(); updateBreadcrumbs(); resolveImages(); runFind(true);
+}
+
+function renderStatus() {
+  const s = lastStats, t = cur();
+  const sb = $('#statusbar');
+  sb.classList.toggle('single', !!(s && !s.bilingual));
+  $('#stLayout').innerHTML = !s ? '⎔ No file' : s.bilingual ? '⇆ Bilingual EN | 中文' : '▤ Single-language document';
+  $('#stPairs').textContent = s && s.bilingual ? `${s.pairs} pairs${s.unpaired ? ` · ${s.unpaired} unpaired` : ''}` : '';
+  $('#stPairs').title = s && s.bilingual && s.order === 'zh' ? 'Chinese-first document: each Chinese block is paired with the English block after it' : '';
+  let st = '';
+  if (s) {
+    const { w, h } = s.stats;
+    const mins = Math.max(1, Math.round(s.bilingual ? Math.max(w / 230, h / 400) : w / 230 + h / 400));
+    st = [w && `${w.toLocaleString()} words`, h && `${h.toLocaleString()} 字`, (w || h) && `~${mins} min`].filter(Boolean).join(' · ');
+  }
+  $('#stStats').textContent = st;
+  $('#stStats').title = st ? 'English words · Chinese characters · estimated reading time' + (s.bilingual ? ' for one language' : '') : '';
+  const names = { split: 'Side by side', stack: 'Stacked', en: 'English only', zh: '中文 only' };
+  $('#stMode').textContent = s && s.bilingual ? names[effMode()] : '';
+  $('#stFont').textContent = `${state.fs}px`;
+  const live = !!(t && t.handle && !t.paused), paused = !!(t && t.handle && t.paused), w = $('#stWatch');
+  w.textContent = live ? '◉ Live reload' : paused ? '◌ Live reload paused' : '';
+  w.title = live ? 'Edits saved to this file (e.g. in VS Code) appear automatically' : paused ? 'Click to let the reader watch this file again' : '';
+  w.classList.toggle('click', paused);
+  const shown = s && s.bilingual ? effMode() : state.mode;
+  document.querySelectorAll('#modeSeg button').forEach(b => { b.classList.toggle('on', b.dataset.mode === shown); b.setAttribute('aria-pressed', b.dataset.mode === shown); b.disabled = !(s && s.bilingual); });
+  updateProgress();
+}
+function updateProgress() {
+  const c = $('#content'), max = c.scrollHeight - c.clientHeight;
+  $('#stProgress').textContent = cur() && max > 40 ? Math.round(Math.min(1, c.scrollTop / max) * 100) + '%' : '';
+}
+
+function updateBreadcrumbs() {
+  const t = cur(); if (!t) return;
+  const top = $('#content').scrollTop + 50;
+  let h = null;
+  for (const x of currentHeadings) { const el = document.getElementById(x.row); if (el && el.offsetTop <= top) h = x; else if (el) break; }
+  const parts = (t.path || t.name).split('/');
+  let html = parts.map(p => `<span>${esc(p)}</span>`).join('<span class="sep">›</span>');
+  if (h) html += `<span class="sep">›</span><span class="crumb" data-row="${h.row}"># ${esc(h.en || h.zh)}${h.en && h.zh ? ` · ${esc(h.zh)}` : ''}</span>`;
+  $('#breadcrumbs').innerHTML = html;
+  document.querySelectorAll('#outline .item').forEach(el => el.classList.toggle('active', h && el.dataset.row === h.row));
+}
+
+/* ---------------- Settings ---------------- */
+function setMode(m) {
+  state.mode = m; syncMode(); saveState();
+  if (m === 'split' && narrow() && lastStats && lastStats.bilingual) toast('Side by side needs a wider window — showing Stacked for now');
+}
+function syncMode() { const d = $('#doc'); if (d && !d.classList.contains('single')) d.className = 'doc ' + effMode(); renderStatus(); runFind(true); }
+let wasNarrow = narrow();
+addEventListener('resize', () => { if (narrow() !== wasNarrow) { wasNarrow = narrow(); applyStyle(); syncMode(); } updateProgress(); });
+function setFont(v) {
+  state.fs = Math.max(11, Math.min(28, v)); document.documentElement.style.setProperty('--fs', state.fs + 'px'); renderStatus(); saveState();
+  const r = document.querySelector('#viewStyle [data-k="fs"]'); if (r) { r.value = state.fs; r.nextElementSibling.textContent = state.fs + 'px'; }
+}
+function toggleTheme() { setPreset(document.body.classList.contains('light') ? 'dark-plus' : 'light-plus'); }
+function toggleSidebar() { state.sidebar = !state.sidebar; applySidebar(); saveState(); }
+function showView(v, forceOpen) {
+  if (state.sidebar && state.sideView === v && !forceOpen) state.sidebar = false;
+  else { state.sidebar = true; state.sideView = v; }
+  applySidebar(); saveState();
+}
+function applySidebar() {
+  const style = state.sideView === 'style';
+  document.body.classList.toggle('nosidebar', !state.sidebar);
+  $('#sidebar').classList.toggle('style-view', style);
+  $('#sbTitle').textContent = style ? 'Appearance' : 'Explorer';
+  $('#actExplorer').classList.toggle('active', state.sidebar && !style);
+  $('#actStyle').classList.toggle('active', state.sidebar && style);
+  if (state.sidebar && style) renderStylePanel();
+}
+
+/* ---------------- Appearance: themes, colors, fonts ---------------- */
+const PRESETS = {
+  'dark-plus': { name: 'Dark+ (default)', base: 'dark', sw: ['#1e1e1e', '#d4d4d4', '#3794ff', '#007acc'], vars: {} },
+  'light-plus': { name: 'Light+', base: 'light', sw: ['#ffffff', '#333333', '#006ab1', '#007acc'], vars: {} },
+  'monokai': { name: 'Monokai', base: 'dark', sw: ['#272822', '#f8f8f2', '#66d9ef', '#a6e22e'], vars: {
+    bg: '#272822', sidebar: '#1e1f1c', activity: '#272822', titlebar: '#1e1f1c', tabbar: '#1e1f1c', 'tab-active': '#272822', 'tab-inactive': '#34352f',
+    fg: '#f8f8f2', 'fg-strong': '#f8f8f2', 'fg-dim': '#90908a', border: '#414339', 'border-soft': '#3e3d32', accent: '#a6e22e', 'status-bg': '#414339',
+    'list-hover': '#3e3d32', select: '#49483e', link: '#66d9ef', 'code-fg': '#e6db74', 'pre-bg': '#1e1f1c', gutter: '#90908a', 'gutter-active': '#f8f8f2',
+    'menu-bg': '#1e1f1c', 'menu-sel': '#49483e', 'head-color': '#a6e22e', 'bold-color': '#fd971f', 'zh-tint': 'rgba(166,226,46,.06)', 'input-bg': '#414339' } },
+  'solarized-dark': { name: 'Solarized Dark', base: 'dark', sw: ['#002b36', '#93a1a1', '#268bd2', '#b58900'], vars: {
+    bg: '#002b36', sidebar: '#00212b', activity: '#003847', titlebar: '#002c39', tabbar: '#002c39', 'tab-active': '#002b36', 'tab-inactive': '#004052',
+    fg: '#93a1a1', 'fg-strong': '#eee8d5', 'fg-dim': '#657b83', border: '#0e4a58', 'border-soft': '#073642', accent: '#268bd2', 'status-bg': '#00212b',
+    'list-hover': '#073642', select: '#005a6f', link: '#268bd2', 'code-fg': '#2aa198', 'pre-bg': '#00212b', gutter: '#586e75', 'gutter-active': '#93a1a1',
+    'menu-bg': '#00212b', 'menu-sel': '#005a6f', 'head-color': '#b58900', 'bold-color': '#cb4b16', 'zh-tint': 'rgba(42,161,152,.07)', 'input-bg': '#003847' } },
+  'solarized-light': { name: 'Solarized Light', base: 'light', sw: ['#fdf6e3', '#657b83', '#268bd2', '#cb4b16'], vars: {
+    bg: '#fdf6e3', sidebar: '#eee8d5', activity: '#ddd6c1', 'activity-fg': '#93a1a1', 'activity-active': '#586e75', titlebar: '#eee8d5', tabbar: '#eee8d5',
+    'tab-active': '#fdf6e3', 'tab-inactive': '#e6dfcb', 'tab-fg': '#93a1a1', 'tab-active-fg': '#586e75', fg: '#657b83', 'fg-strong': '#073642', 'fg-dim': '#93a1a1',
+    border: '#ddd6c1', 'border-soft': '#eee8d5', accent: '#b58900', 'list-hover': '#e6dfcb', select: '#e6dfcb', link: '#268bd2', 'code-fg': '#d33682',
+    'code-bg': 'rgba(147,161,161,.15)', 'pre-bg': '#f5efdc', gutter: '#93a1a1', 'gutter-active': '#586e75', 'menu-bg': '#fdf6e3', 'menu-sel': '#b58900',
+    'head-color': '#cb4b16', 'zh-tint': 'rgba(181,137,0,.07)', 'input-bg': '#fdf6e3', 'input-border': '#ddd6c1' } },
+  'paper': { name: 'Paper (Sepia)', base: 'light', sw: ['#f4ecd8', '#5b4636', '#9c5b20', '#8b5e34'], vars: {
+    bg: '#f4ecd8', sidebar: '#ebe1c8', activity: '#5b4636', 'activity-fg': '#c9b79c', titlebar: '#e3d7b9', tabbar: '#ebe1c8', 'tab-active': '#f4ecd8',
+    'tab-inactive': '#e3d7b9', 'tab-fg': '#8a7560', 'tab-active-fg': '#3b2c20', fg: '#5b4636', 'fg-strong': '#3b2c20', 'fg-dim': '#8a7560',
+    border: '#d8caa8', 'border-soft': '#e6dbc0', accent: '#8b5e34', 'list-hover': '#e3d7b9', select: '#e3d3ae', link: '#9c5b20', 'code-fg': '#8b3a1a',
+    'code-bg': 'rgba(139,94,52,.1)', 'pre-bg': '#ede3c9', gutter: '#a8927a', 'gutter-active': '#5b4636', 'menu-bg': '#f4ecd8', 'menu-sel': '#8b5e34',
+    'zh-tint': 'rgba(139,94,52,.07)', 'input-bg': '#f9f3e5', 'input-border': '#d8caa8', 'en-font': 'Georgia,"Times New Roman",serif',
+    'zh-font-user': 'SimSun,"Songti SC","Noto Serif SC",STSong,serif' } },
+  'nord': { name: 'Nord', base: 'dark', sw: ['#2e3440', '#d8dee9', '#88c0d0', '#5e81ac'], vars: {
+    bg: '#2e3440', sidebar: '#292e39', activity: '#2e3440', titlebar: '#2e3440', tabbar: '#292e39', 'tab-active': '#2e3440', 'tab-inactive': '#3b4252',
+    fg: '#d8dee9', 'fg-strong': '#eceff4', 'fg-dim': '#7b88a1', border: '#3b4252', 'border-soft': '#3b4252', accent: '#5e81ac', 'status-bg': '#3b4252',
+    'list-hover': '#3b4252', select: '#434c5e', link: '#88c0d0', 'code-fg': '#ebcb8b', 'pre-bg': '#272c36', gutter: '#616e88', 'gutter-active': '#d8dee9',
+    'menu-bg': '#2e3440', 'menu-sel': '#434c5e', 'head-color': '#88c0d0', 'zh-tint': 'rgba(136,192,208,.06)', 'input-bg': '#3b4252' } },
+  'high-contrast': { name: 'High Contrast', base: 'dark', sw: ['#000000', '#ffffff', '#21a6ff', '#ffd700'], vars: {
+    bg: '#000000', sidebar: '#000000', activity: '#000000', 'activity-fg': '#ffffff', titlebar: '#000000', tabbar: '#000000', 'tab-active': '#000000',
+    'tab-inactive': '#000000', 'tab-fg': '#ffffff', fg: '#ffffff', 'fg-strong': '#ffffff', 'fg-dim': '#d0d0d0', border: '#6fc3df', 'border-soft': '#6fc3df',
+    accent: '#ffd700', 'status-bg': '#000000', 'list-hover': '#1a1a1a', select: '#0f4a85', link: '#21a6ff', 'code-fg': '#ffd700', 'pre-bg': '#0a0a0a',
+    gutter: '#d0d0d0', 'gutter-active': '#ffffff', 'menu-bg': '#000000', 'menu-sel': '#0f4a85', 'zh-tint': 'rgba(111,195,223,.1)', 'input-bg': '#000000', 'input-border': '#6fc3df' } },
+};
+const EN_FONTS = {
+  system: ['System UI (VS Code)', ''], georgia: ['Georgia', 'Georgia,"Times New Roman",serif'],
+  palatino: ['Palatino', '"Palatino Linotype",Palatino,"Book Antiqua",serif'], cambria: ['Cambria', 'Cambria,Georgia,serif'],
+  times: ['Times New Roman', '"Times New Roman",Times,serif'], garamond: ['Garamond', 'Garamond,"EB Garamond","Adobe Garamond Pro",serif'],
+  segoe: ['Segoe UI', '"Segoe UI",sans-serif'], calibri: ['Calibri', 'Calibri,Carlito,sans-serif'], arial: ['Arial / Helvetica', 'Arial,Helvetica,sans-serif'],
+  verdana: ['Verdana', 'Verdana,Geneva,sans-serif'], trebuchet: ['Trebuchet MS', '"Trebuchet MS",sans-serif'],
+  consolas: ['Consolas (monospace)', 'Consolas,"Cascadia Code","Courier New",monospace'], custom: ['Custom…', ''],
+};
+const ZH_FONTS = {
+  yahei: ['微软雅黑 Microsoft YaHei', ''], dengxian: ['等线 DengXian', 'DengXian,"Microsoft YaHei",sans-serif'],
+  simhei: ['黑体 SimHei', 'SimHei,"Heiti SC","Microsoft YaHei",sans-serif'], songti: ['宋体 SimSun', 'SimSun,"Songti SC",STSong,serif'],
+  noto_serif: ['思源宋体 Noto Serif SC', '"Noto Serif SC","Source Han Serif SC","Source Han Serif CN",SimSun,serif'],
+  noto_sans: ['思源黑体 Noto Sans SC', '"Noto Sans SC","Source Han Sans SC","Microsoft YaHei",sans-serif'],
+  kaiti: ['楷体 KaiTi', 'KaiTi,STKaiti,"Kaiti SC",serif'], fangsong: ['仿宋 FangSong', 'FangSong,STFangsong,serif'], custom: ['Custom…', ''],
+};
+// [key, label, css var it sets, theme var it falls back to]
+const COLOR_KEYS = [
+  ['bg', 'Background', 'doc-bg', 'bg'], ['en', 'English text', 'en-color', 'fg'], ['zh', 'Chinese text', 'zh-color', 'fg'],
+  ['head', 'Headings', 'head-color', 'fg-strong'], ['bold', 'Bold text', 'bold-color', 'fg-strong'], ['link', 'Links', 'u-link', 'link'],
+  ['code', 'Inline code', 'u-code', 'code-fg'], ['accent', 'Accent (tabs, status bar)', 'accent', 'accent'],
+];
+let appliedVars = [];
+function applyStyle(printing) {
+  const b = document.body, s = state.style;
+  let p = PRESETS[s.preset] || PRESETS['dark-plus'];
+  const forceLight = !!printing && p.base !== 'light';   // never send light-on-dark text to paper
+  if (forceLight) p = PRESETS['light-plus'];
+  const showLn = s.lineNumbers && !printing && !narrow();
+  appliedVars.forEach(v => b.style.removeProperty(v)); appliedVars = [];
+  const set = (k, v) => { if (v === '' || v == null) return; b.style.setProperty('--' + k, v); appliedVars.push('--' + k); };
+  b.classList.toggle('light', p.base === 'light');
+  for (const [k, v] of Object.entries(p.vars)) set(k, v);
+  if (s.enFont === 'custom') set('en-font', s.enCustom.trim() && s.enCustom.trim() + ', var(--ui-font)');
+  else if (s.enFont !== 'system') set('en-font', EN_FONTS[s.enFont]?.[1]);
+  if (s.zhFont === 'custom') set('zh-font-user', s.zhCustom.trim() && s.zhCustom.trim() + ', var(--zh-font)');
+  else if (s.zhFont !== 'yahei') set('zh-font-user', ZH_FONTS[s.zhFont]?.[1]);
+  set('zh-scale', s.zhScale / 100); set('lh-en', s.lhEn); set('lh-zh', s.lhZh); set('row-gap', s.rowGap + 'px');
+  set('maxw', s.maxw + 'px'); set('align', s.align); set('ln-w', showLn ? '56px' : printing ? '0px' : '14px');
+  if (!forceLight) for (const [k, , v] of COLOR_KEYS) if (s.colors[k]) set(v, s.colors[k]);
+  b.classList.toggle('no-ln', !showLn);
+  b.classList.toggle('row-lines', !!s.rowLines);
+  b.classList.toggle('zh-tint', !!s.zhTint);
+}
+const lnWidth = () => state.style.lineNumbers && !narrow() ? 56 : 14;
+addEventListener('beforeprint', () => applyStyle(true));
+addEventListener('afterprint', () => applyStyle());
+function setPreset(id) {
+  state.style.preset = id; state.style.colors = {};
+  // presets like Paper bring their own fonts; let them show unless the user picked fonts
+  applyStyle(); saveState();
+  if (state.sidebar && state.sideView === 'style') renderStylePanel();
+}
+const cv = document.createElement('canvas').getContext('2d');
+function toHex(c) {
+  if (/^#[0-9a-f]{6}$/i.test(c)) return c.toLowerCase();
+  if (/^#[0-9a-f]{3}$/i.test(c)) return '#' + c.slice(1).split('').map(x => x + x).join('').toLowerCase();
+  cv.fillStyle = '#888888'; cv.fillStyle = c;
+  const f = cv.fillStyle; return /^#[0-9a-f]{6}$/i.test(f) ? f : '#888888';
+}
+function effColor(entry) {
+  const cs = getComputedStyle(document.body);
+  return toHex(cs.getPropertyValue('--' + entry[2]).trim() || cs.getPropertyValue('--' + entry[3]).trim());
+}
+const fmtV = (v, f) => f === 'px' ? v + 'px' : f === '%' ? v + '%' : f === 'x' ? (+v).toFixed(2) : v;
+function renderStylePanel() {
+  const s = state.style;
+  const rng = (k, label, desc, min, max, step, val, fmt) => `<div class="set"><span class="t">${label}</span>${desc ? `<div class="d">${desc}</div>` : ''}
+    <div class="range"><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${val}" data-fmt="${fmt}"><span class="v">${fmtV(val, fmt)}</span></div></div>`;
+  const sel = (k, opts, val) => `<select data-k="${k}">${Object.entries(opts).map(([id, o]) => `<option value="${id}"${id === val ? ' selected' : ''}>${esc(o[0])}</option>`).join('')}</select>`;
+  const chk = (k, label) => `<label class="chk"><input type="checkbox" data-k="${k}"${s[k] ? ' checked' : ''}><span>${label}</span></label>`;
+  $('#viewStyle').innerHTML = `
+  <div class="sg"><div class="sg-h">Color Theme</div>
+    <div class="presets">${Object.entries(PRESETS).map(([id, p]) => `
+      <button class="preset${id === s.preset ? ' on' : ''}" data-preset="${id}">
+        <div class="sw" style="background:${p.sw[0]};border:1px solid rgba(128,128,128,.3)">
+          <i style="background:${p.sw[3]};width:45%"></i><i style="background:${p.sw[1]};width:85%;opacity:.8"></i><i style="background:${p.sw[2]};width:60%"></i></div>${esc(p.name)}</button>`).join('')}
+    </div></div>
+  <div class="sg"><div class="sg-h">Colors</div>
+    <div class="set" style="padding-bottom:4px"><div class="d">Override any color of the current theme. ● marks a custom color; ↺ restores the theme color.</div></div>
+    <div class="colors">${COLOR_KEYS.map(c => `
+      <span class="lbl${s.colors[c[0]] ? ' custom' : ''}" data-lbl="${c[0]}">${c[1]}</span>
+      <input type="color" data-color="${c[0]}" value="${s.colors[c[0]] || effColor(c)}">
+      <button class="rs${s.colors[c[0]] ? '' : ' hidden'}" data-reset-color="${c[0]}" title="Reset to theme color">↺</button>`).join('')}
+    </div></div>
+  <div class="sg"><div class="sg-h">Fonts</div>
+    <div class="set"><span class="t">English font</span>${sel('enFont', EN_FONTS, s.enFont)}
+      ${s.enFont === 'custom' ? `<input type="text" data-k="enCustom" placeholder="Any installed font, e.g. Lora, Book Antiqua" value="${esc(s.enCustom)}">` : ''}
+      <div class="preview" style="font-family:var(--en-font,var(--ui-font));color:var(--en-color,var(--fg))">The quick brown fox jumps over the lazy dog.</div></div>
+    <div class="set"><span class="t">Chinese font · 中文字体</span>${sel('zhFont', ZH_FONTS, s.zhFont)}
+      ${s.zhFont === 'custom' ? `<input type="text" data-k="zhCustom" placeholder="已安装的字体名，例如 华文楷体, STKaiti" value="${esc(s.zhCustom)}">` : ''}
+      <div class="preview" style="font-family:var(--zh-font-user,var(--zh-font));color:var(--zh-color,var(--fg))">敏捷的棕色狐狸跳过了那只懒狗。</div></div>
+    ${rng('fs', 'Text size', 'Base size for English text.', 11, 28, 1, state.fs, 'px')}
+    ${rng('zhScale', 'Chinese text size', 'Relative to the English size.', 80, 130, 5, s.zhScale, '%')}
+  </div>
+  <div class="sg"><div class="sg-h">Layout</div>
+    ${rng('lhEn', 'English line height', '', 1.2, 2.4, 0.05, s.lhEn, 'x')}
+    ${rng('lhZh', 'Chinese line height', '', 1.2, 2.6, 0.05, s.lhZh, 'x')}
+    ${rng('rowGap', 'Paragraph spacing', 'Space between aligned rows.', 0, 32, 1, s.rowGap, 'px')}
+    ${rng('maxw', 'Reading width', 'Max width in Stacked / single-language views.', 600, 1600, 20, s.maxw, 'px')}
+    <div class="set"><span class="t">Text alignment</span>
+      <select data-k="align"><option value="left"${s.align === 'left' ? ' selected' : ''}>Left</option><option value="justify"${s.align === 'justify' ? ' selected' : ''}>Justify</option></select></div>
+  </div>
+  <div class="sg"><div class="sg-h">Display</div>
+    ${chk('lineNumbers', 'Show row numbers')}
+    ${chk('rowLines', 'Show separator lines between rows')}
+    ${chk('zhTint', 'Tint the Chinese column (side-by-side view)')}
+    <button class="btn ghost" data-reset-all style="margin-top:14px">Reset All Appearance Settings</button>
+  </div>`;
+}
+$('#viewStyle').addEventListener('click', e => {
+  const p = e.target.closest('[data-preset]'); if (p) { setPreset(p.dataset.preset); return; }
+  const rc = e.target.closest('[data-reset-color]');
+  if (rc) { delete state.style.colors[rc.dataset.resetColor]; applyStyle(); renderStylePanel(); saveState(); return; }
+  if (e.target.closest('[data-reset-all]')) { state.style = freshStyle(); applyStyle(); setFont(15); renderStylePanel(); saveState(); toast('Appearance reset to defaults'); }
+});
+$('#viewStyle').addEventListener('input', e => {
+  const t = e.target, s = state.style;
+  if (t.dataset.color) {
+    s.colors[t.dataset.color] = t.value; applyStyle(); saveState();
+    t.nextElementSibling.classList.remove('hidden');
+    document.querySelector(`[data-lbl="${t.dataset.color}"]`).classList.add('custom');
+    return;
+  }
+  const k = t.dataset.k; if (!k) return;
+  if (t.type === 'range') {
+    const v = +t.value; t.nextElementSibling.textContent = fmtV(v, t.dataset.fmt);
+    if (k === 'fs') { setFont(v); return; }
+    s[k] = v;
+  } else if (t.type === 'checkbox') s[k] = t.checked;
+  else s[k] = t.value;
+  applyStyle(); saveState();
+  if (k === 'enFont' || k === 'zhFont') renderStylePanel();
+});
+function setSplit(v) { state.split = v; const d = $('#doc'); if (d) { d.style.setProperty('--l', v + 'fr'); d.style.setProperty('--r', (1 - v) + 'fr'); } saveState(); }
+
+/* ---------------- Toast ---------------- */
+let toastT;
+function toast(msg) { const el = $('#toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2200); }
+
+/* ---------------- Menus ---------------- */
+const MENUS = {
+  file: () => [
+    ['Open File…', 'Ctrl+O', openFile], ['Open Folder…', '', openFolder], ['Open from Clipboard', 'Ctrl+V', openClipboard],
+    ...(recent.length ? [['-'], ...recent.slice(0, 6).map((r, i) => [`Reopen ${r.name}`, '', () => openRecent(i)]), ['Clear Recent Files', '', clearRecent]] : []),
+    ['-'],
+    ['Reload from Disk', 'F5', reloadActive],
+    ['Print / Save as PDF…', 'Ctrl+P', () => cur() ? window.print() : toast('Open a document first')], ['-'],
+    ['Close Tab', 'Alt+W', () => closeTab(state.active)], ['Close All Tabs', '', () => { state.tabs = []; state.active = -1; renderAll(); saveState(); }],
+    ...(state.folder || pendingFolder ? [['Close Folder', '', closeFolder]] : []),
+  ],
+  view: () => [
+    ['Side by Side', 'Alt+1', () => setMode('split'), state.mode === 'split'],
+    ['Stacked (Interleaved)', 'Alt+2', () => setMode('stack'), state.mode === 'stack'],
+    ['English Only', 'Alt+3', () => setMode('en'), state.mode === 'en'],
+    ['Chinese Only', 'Alt+4', () => setMode('zh'), state.mode === 'zh'], ['-'],
+    ['Find in Document…', 'Ctrl+F', () => { if (!openFind()) toast(cur() ? `Use the browser's own find (${kb('Ctrl+F')}) in this browser` : 'Open a document first'); }],
+    ['Reset Column Widths', '', () => setSplit(0.5)], ['-'],
+    ['Toggle Sidebar', 'Ctrl+B', toggleSidebar, state.sidebar],
+    ['Appearance (Themes, Colors, Fonts)…', 'Ctrl+,', () => showView('style', true)],
+    ['Toggle Light / Dark Theme', '', toggleTheme], ['-'],
+    ['Zoom In', 'Ctrl+=', () => setFont(state.fs + 1)], ['Zoom Out', 'Ctrl+-', () => setFont(state.fs - 1)], ['Reset Zoom', 'Ctrl+0', () => setFont(15)],
+  ],
+  help: () => [['Welcome / Format Guide', '', openWelcome], ['Keyboard Shortcuts', '', showShortcuts], ['-'], ['About', '', showAbout]],
+};
+
+/* Dialogs */
+function showModal(title, html) {
+  const m = $('#modal');
+  m.innerHTML = `<div class="box" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="hd"><span>${esc(title)}</span><button class="icon-btn" data-close-modal title="Close (Escape)" aria-label="Close">✕</button></div><div class="bd">${html}</div></div>`;
+  m.hidden = false; m.querySelector('button').focus();
+}
+function hideModal() { $('#modal').hidden = true; $('#modal').innerHTML = ''; }
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal' || e.target.closest('[data-close-modal]')) hideModal(); });
+const SHORTCUTS = [
+  ['Open file', 'Ctrl+O'], ['Open pasted Markdown', 'Ctrl+V'], ['Find in document', 'Ctrl+F'], ['Next / previous match', 'Enter / Shift+Enter'],
+  ['Print or save as PDF', 'Ctrl+P'], ['Reload from disk', 'F5'], ['Close tab', 'Alt+W'], ['Previous / next tab', 'Alt+, / Alt+.'],
+  ['Side by side · Stacked · English · 中文', 'Alt+1 – Alt+4'], ['Toggle sidebar', 'Ctrl+B'], ['Appearance settings', 'Ctrl+,'],
+  ['Larger / smaller text', 'Ctrl+= / Ctrl+-'], ['Reset text size', 'Ctrl+0'],
+];
+function showShortcuts() {
+  showModal('Keyboard Shortcuts', '<table>' + SHORTCUTS.map(([a, k]) => `<tr><td>${esc(a)}</td><td>${kb(k).split(' ').map(x => /^[/–]$/.test(x) ? x : `<kbd>${esc(x)}</kbd>`).join(' ')}</td></tr>`).join('') + '</table>');
+}
+function showAbout() {
+  showModal('About', `<p><b>Bilingual MD Reader</b> <span class="dim">version ${VERSION}</span></p>
+    <p>A reader for Markdown, and for bilingual Markdown where each paragraph is followed by its translation (English and Chinese, in either order).</p>
+    <p><b>Private.</b> Everything runs in this browser. Documents are never uploaded, and the page is locked down so it cannot contact any server; the only thing it loads from the network is an image that a document itself links to.</p>
+    <p><b>Portable.</b> The whole app is this one HTML file. Copy it to a USB stick, a shared drive or a phone and open it in any modern browser, no install and no internet needed.</p>
+    <p class="dim">Live reload, recent files and folder browsing with local images use file access that only Chrome and Edge provide. Opening, reading, find, themes and printing work in Firefox and Safari too.</p>`);
+}
+
+/* Find in document (CSS Custom Highlight API; where missing, the browser's own find still works) */
+const finder = { ranges: [], i: -1 };
+const canFind = !!(window.CSS && CSS.highlights && window.Highlight);
+function openFind() {
+  if (!canFind || !cur()) return false;
+  $('#find').hidden = false;
+  const inp = $('#findInput'), sel = String(getSelection()).trim();
+  if (sel && !sel.includes('\n') && sel.length < 200) inp.value = sel;
+  inp.focus(); inp.select(); runFind();
+  return true;
+}
+function closeFind() {
+  $('#find').hidden = true; finder.ranges = []; finder.i = -1;
+  if (canFind) { CSS.highlights.delete('find'); CSS.highlights.delete('find-cur'); }
+}
+function runFind(keep) {
+  if (!canFind || $('#find').hidden) return;
+  const q = $('#findInput').value.toLowerCase(), doc = $('#doc');
+  finder.ranges = [];
+  if (q && doc) {
+    const w = document.createTreeWalker(doc, NodeFilter.SHOW_TEXT);
+    for (let n; (n = w.nextNode()) && finder.ranges.length < 5000;) {
+      const p = n.parentElement;
+      if (!p || p.closest('.ln,.colhead,.copy,.lang') || !p.getClientRects().length) continue;   // skip chrome and hidden columns
+      const s = n.data.toLowerCase(); if (s.length !== n.data.length) continue;
+      for (let k = s.indexOf(q); k >= 0; k = s.indexOf(q, k + q.length)) { const r = new Range(); r.setStart(n, k); r.setEnd(n, k + q.length); finder.ranges.push(r); }
+    }
+  }
+  CSS.highlights.set('find', new Highlight(...finder.ranges));
+  finder.i = finder.ranges.length ? (keep ? Math.min(Math.max(finder.i, 0), finder.ranges.length - 1) : 0) : -1;
+  showFind(!keep);
+}
+function showFind(scroll) {
+  const n = finder.ranges.length, q = $('#findInput').value;
+  $('#findCount').textContent = n ? `${finder.i + 1} of ${n}${n >= 5000 ? '+' : ''}` : q ? 'No results' : '';
+  $('#find').classList.toggle('none', !n && !!q);
+  if (!n) { CSS.highlights.delete('find-cur'); return; }
+  CSS.highlights.set('find-cur', new Highlight(finder.ranges[finder.i]));
+  if (scroll) {
+    const r = finder.ranges[finder.i].getBoundingClientRect(), c = $('#content'), cr = c.getBoundingClientRect();
+    if (r.top < cr.top + 60 || r.bottom > cr.bottom - 20) c.scrollTop += r.top - cr.top - cr.height / 3;
+  }
+}
+function stepFind(d) { const n = finder.ranges.length; if (!n) return; finder.i = (finder.i + d + n) % n; showFind(true); }
+$('#findInput').addEventListener('input', () => runFind());
+$('#findInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); stepFind(e.shiftKey ? -1 : 1); } });
+$('#find').addEventListener('click', e => { const b = e.target.closest('[data-find]'); if (!b) return; if (b.dataset.find === 'close') closeFind(); else stepFind(+b.dataset.find); });
+
+let menuOpen = null, menuActions = [];
+function showMenu(el) {
+  const dd = $('#dropdown');
+  document.querySelectorAll('.menu').forEach(m => m.classList.toggle('open', m === el));
+  menuActions = MENUS[el.dataset.menu]();
+  dd.innerHTML = menuActions.map((a, i) => a[0] === '-' ? '<div class="sep"></div>' : `<div class="mi${a[3] ? ' check' : ''}" data-mi="${i}"><span>${esc(a[0])}</span><span class="k">${kb(a[1] || '')}</span></div>`).join('');
+  const r = el.getBoundingClientRect();
+  dd.style.left = r.left + 'px'; dd.style.top = (r.bottom + 2) + 'px';
+  dd.classList.add('show'); menuOpen = el;
+  dd.style.left = Math.max(4, Math.min(r.left, innerWidth - dd.offsetWidth - 4)) + 'px';
+}
+function hideMenu() { $('#dropdown').classList.remove('show'); document.querySelectorAll('.menu').forEach(m => m.classList.remove('open')); menuOpen = null; }
+document.querySelectorAll('.menu').forEach(m => {
+  m.addEventListener('mousedown', e => { e.stopPropagation(); menuOpen === m ? hideMenu() : showMenu(m); });
+  m.addEventListener('mouseenter', () => { if (menuOpen && menuOpen !== m) showMenu(m); });
+});
+$('#dropdown').addEventListener('mousedown', e => e.stopPropagation());
+$('#dropdown').addEventListener('click', e => { const mi = e.target.closest('[data-mi]'); if (mi) { const a = menuActions[+mi.dataset.mi]; hideMenu(); a[2](); } });
+document.addEventListener('mousedown', hideMenu);
+
+/* ---------------- Events ---------------- */
+$('#tabs').addEventListener('click', e => {
+  const c = e.target.closest('[data-close]'); if (c) { e.stopPropagation(); closeTab(+c.dataset.close); return; }
+  const t = e.target.closest('.tab'); if (t) activate(+t.dataset.i);
+});
+$('#tabs').addEventListener('auxclick', e => { const t = e.target.closest('.tab'); if (t && e.button === 1) closeTab(+t.dataset.i); });
+$('#sidebar').addEventListener('click', async e => {
+  const head = e.target.closest('.sec-head');
+  if (head && !e.target.closest('.icon-btn')) { head.parentElement.classList.toggle('collapsed'); return; }
+  const cmd = e.target.closest('[data-cmd]'); if (cmd) { ({ openFolder, openFile, restoreFolder })[cmd.dataset.cmd](); return; }
+  const x = e.target.closest('[data-close]'); if (x) { closeTab(+x.dataset.close); return; }
+  const it = e.target.closest('[data-i]'); if (it) { activate(+it.dataset.i); return; }
+  const d = e.target.closest('[data-dir]'); if (d) { const n = findNode(state.folder.tree, d.dataset.dir); n.open = !n.open; renderSidebar(); return; }
+  const f = e.target.closest('[data-file]'); if (f) { await openNode(findNode(state.folder.tree, f.dataset.file)); return; }
+  const r = e.target.closest('[data-row]'); if (r) scrollToRow(r.dataset.row);
+});
+$('#breadcrumbs').addEventListener('click', e => { const r = e.target.closest('[data-row]'); if (r) scrollToRow(r.dataset.row); });
+function scrollToRow(id) {
+  const el = document.getElementById(id); if (!el) return;
+  if (narrow() && state.sidebar) { state.sidebar = false; applySidebar(); }
+  el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  document.querySelectorAll('.row.sel').forEach(x => x.classList.remove('sel')); el.classList.add('sel');
+}
+$('#stWatch').addEventListener('click', () => { if (cur() && cur().paused) reloadActive(); });
+$('#editor').addEventListener('mousedown', () => { if (narrow() && state.sidebar) { state.sidebar = false; applySidebar(); saveState(); } });
+$('#btnOpenFolder2').addEventListener('click', e => { e.stopPropagation(); openFolder(); });
+$('#btnRefreshFolder').addEventListener('click', e => { e.stopPropagation(); refreshFolder(); });
+$('#actExplorer').addEventListener('click', () => showView('explorer'));
+$('#actStyle').addEventListener('click', () => showView('style'));
+$('#actOpen').addEventListener('click', openFile);
+$('#actTheme').addEventListener('click', toggleTheme);
+$('#modeSeg').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b && !b.disabled) setMode(b.dataset.mode); });
+$('#fontDown').addEventListener('click', () => setFont(state.fs - 1));
+$('#fontUp').addEventListener('click', () => setFont(state.fs + 1));
+$('#stMode').addEventListener('click', () => { const order = ['split', 'stack', 'en', 'zh']; setMode(order[(order.indexOf(state.mode) + 1) % 4]); });
+
+let rafB = 0;
+$('#content').addEventListener('scroll', () => { if (!rafB) rafB = requestAnimationFrame(() => { rafB = 0; updateBreadcrumbs(); updateProgress(); }); if (cur()) { cur().scroll = $('#content').scrollTop; saveState(); } });
+async function copyText(txt, btn) {
+  try { await navigator.clipboard.writeText(txt); }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = txt; ta.style.cssText = 'position:fixed;opacity:0';
+    document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (_) {} ta.remove();
+  }
+  if (btn) { btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Copy'; }, 1400); }
+}
+$('#content').addEventListener('click', e => {
+  const rc = e.target.closest('[data-recent]'); if (rc) { openRecent(+rc.dataset.recent); return; }
+  const cp = e.target.closest('[data-copy]'); if (cp) { copyText(cp.parentElement.querySelector('code').textContent, cp); return; }
+  const la = e.target.closest('a[data-local]'); if (la) { e.preventDefault(); followLocal(la.getAttribute('href')); return; }
+  if (e.target.closest('a,button,.divider') || getSelection().toString()) return;
+  const row = e.target.closest('.row'); if (!row) return;
+  const was = row.classList.contains('sel');
+  document.querySelectorAll('.row.sel').forEach(x => x.classList.remove('sel'));
+  if (!was) row.classList.add('sel');
+});
+/* Images that fail to load show their alt text as a labelled chip instead of a broken icon. */
+$('#content').addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.classList.add('broken'); }, true);
+$('#content').addEventListener('load', e => { if (e.target.tagName === 'IMG') e.target.classList.remove('broken'); }, true);
+
+/* Column divider drag */
+$('#content').addEventListener('mousedown', e => {
+  const dv = e.target.closest('.divider'); if (!dv) return;
+  e.preventDefault();
+  const doc = $('#doc'); const rect = doc.getBoundingClientRect();
+  const lnW = lnWidth();
+  const left = rect.left + lnW, width = rect.width - lnW;
+  doc.classList.add('dragging'); document.body.style.cursor = 'col-resize';
+  const move = ev => setSplit(Math.max(0.2, Math.min(0.8, (ev.clientX - left) / width)));
+  const up = () => { doc.classList.remove('dragging'); document.body.style.cursor = ''; removeEventListener('mousemove', move); removeEventListener('mouseup', up); };
+  addEventListener('mousemove', move); addEventListener('mouseup', up);
+});
+$('#content').addEventListener('dblclick', e => { if (e.target.closest('.divider')) setSplit(0.5); });
+
+/* Keyboard. Browsers reserve Ctrl+W and Ctrl+Tab for their own tabs, so the reader also answers to
+   Alt+W and Alt+, / Alt+. (the Ctrl versions still work when it runs in its own app window). */
+document.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey, n = state.tabs.length;
+  if (e.key === 'Escape') {
+    if (!$('#modal').hidden) hideModal();
+    else if (menuOpen) hideMenu();
+    else if (!$('#find').hidden) { closeFind(); $('#content').focus(); }
+    return;
+  }
+  if (!$('#modal').hidden) return;
+  if (mod && k === 'o') { e.preventDefault(); openFile(); }
+  else if (mod && k === 'f') { if (openFind()) e.preventDefault(); }
+  else if (mod && k === 'b') { e.preventDefault(); toggleSidebar(); }
+  else if (mod && k === ',') { e.preventDefault(); showView('style', true); }
+  else if ((mod && k === 'w') || (e.altKey && e.code === 'KeyW')) { if (n) { e.preventDefault(); closeTab(state.active); } }
+  else if (mod && (k === '=' || k === '+')) { e.preventDefault(); setFont(state.fs + 1); }
+  else if (mod && k === '-') { e.preventDefault(); setFont(state.fs - 1); }
+  else if (mod && k === '0') { e.preventDefault(); setFont(15); }
+  else if ((e.ctrlKey && e.key === 'Tab') || (e.altKey && (e.code === 'Comma' || e.code === 'Period'))) {
+    e.preventDefault();
+    const back = e.key === 'Tab' ? e.shiftKey : e.code === 'Comma';
+    if (n) activate((state.active + (back ? -1 : 1) + n) % n);
+  }
+  else if (e.key === 'F5') { if (cur()?.handle) { e.preventDefault(); reloadActive(); } }
+  else if (e.altKey && /^Digit[1-4]$/.test(e.code)) { e.preventDefault(); setMode(['split', 'stack', 'en', 'zh'][+e.code.slice(5) - 1]); }
+});
+
+/* Drag & drop */
+let dragDepth = 0;
+addEventListener('dragenter', e => { if (e.dataTransfer?.types?.includes('Files')) { dragDepth++; document.body.classList.add('dragover'); } });
+addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragover'); } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', async e => {
+  e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragover');
+  // Collect every file/handle before the first await: the drop data is emptied once this handler yields.
+  const grabbed = [...(e.dataTransfer.items || [])].filter(it => it.kind === 'file').map(it => ({
+    file: it.getAsFile(),
+    handle: it.getAsFileSystemHandle ? it.getAsFileSystemHandle().catch(() => null) : null,
+  }));
+  let opened = 0;
+  for (const g of grabbed) {
+    try {
+      const h = g.handle ? await g.handle : null;
+      if (h && h.kind === 'directory') { await setFolder(h); opened++; continue; }
+      const f = h ? await h.getFile() : g.file;
+      if (!f || !/\.(md|markdown|mdown|mkd|txt)$/i.test(f.name)) continue;
+      if (await openFromFile(f, h ? { handle: h } : {})) opened++;
+    } catch (_) {}
+  }
+  if (!opened) toast('Drop .md files (or a folder) to open them');
+});
+
+/* ---------------- Welcome document ---------------- */
+const WELCOME = `# Bilingual Markdown Reader
+
+# 双语 Markdown 阅读器
+
+Open any Markdown file written as **an English paragraph followed by its Chinese translation**. The reader pairs them up and shows English on the left and Chinese on the right, aligned row by row.
+
+打开任何按照 **英文段落后紧跟中文译文** 格式编写的 Markdown 文件。阅读器会自动将它们配对，左侧显示英文，右侧显示中文，并逐行对齐。
+
+## How to open files
+
+## 如何打开文件
+
+- Press \`Ctrl+O\` or use **File › Open File…**
+- Paste Markdown text straight into the window
+- Drag and drop \`.md\` files (or a whole folder) onto the window
+- Use **File › Open Folder…** to browse a folder in the Explorer
+
+- 按 \`Ctrl+O\` 或使用 **文件 › 打开文件…**
+- 直接将 Markdown 文本粘贴到窗口中
+- 将 \`.md\` 文件（或整个文件夹）拖放到窗口中
+- 使用 **文件 › 打开文件夹…** 在资源管理器中浏览文件夹
+
+Files opened with **Open File** or **Open Folder** are watched: when you save changes in VS Code, the reader updates automatically.
+
+通过 **打开文件** 或 **打开文件夹** 打开的文件会被监视：当你在 VS Code 中保存修改后，阅读器会自动更新。
+
+## The file format
+
+## 文件格式
+
+Separate paragraphs with a blank line. Each English block is matched with the Chinese block that comes right after it. Headings, lists, quotes and tables work the same way.
+
+段落之间用空行分隔。每个英文块都会与紧随其后的中文块配对。标题、列表、引用和表格也同样适用。
+
+\`\`\`markdown
+The quick brown fox jumps over the lazy dog.
+
+敏捷的棕色狐狸跳过了那只懒狗。
+\`\`\`
+
+Code blocks, images and horizontal rules are language-neutral, so they span the full width.
+
+代码块、图片和分隔线不属于任何语言，因此会横跨整个宽度显示。
+
+> If an English paragraph has no Chinese partner, it still appears on the left — an empty slot keeps everything else aligned.
+
+> 如果某个英文段落没有对应的中文，它仍会显示在左侧——空白占位可以保持其余内容对齐。
+
+| Shortcut | Action |
+|---|---|
+| \`Alt+1\` – \`Alt+4\` | Side by side / Stacked / English / Chinese |
+| \`Ctrl+B\` | Toggle sidebar |
+| \`Ctrl+F\` | Find in document |
+| \`Ctrl+P\` | Print or save as PDF |
+| \`Ctrl+=\` / \`Ctrl+-\` | Text size |
+
+| 快捷键 | 功能 |
+|---|---|
+| \`Alt+1\` – \`Alt+4\` | 并排 / 堆叠 / 仅英文 / 仅中文 |
+| \`Ctrl+B\` | 显示或隐藏侧边栏 |
+| \`Ctrl+F\` | 在文档中查找 |
+| \`Ctrl+P\` | 打印或另存为 PDF |
+| \`Ctrl+=\` / \`Ctrl+-\` | 调整字号 |
+
+---
+
+Tip: drag the divider between the two columns to resize them, and double-click it to reset. Click any row to highlight the pair.
+
+提示：拖动两栏之间的分隔线可以调整宽度，双击即可重置。点击任意一行可以高亮显示该段落对。
+`;
+function openWelcome() { addTab({ name: 'Welcome.md', path: 'Welcome.md', text: WELCOME, welcome: true }); }
+
+/* ---------------- Boot ---------------- */
+(async function boot() {
+  loadState();
+  document.documentElement.style.setProperty('--fs', state.fs + 'px');
+  applyStyle();
+  document.querySelectorAll('[title]').forEach(el => {
+    el.title = kb(el.title);
+    if (el.tagName === 'BUTTON' && !el.getAttribute('aria-label')) el.setAttribute('aria-label', el.title);
+  });
+  await loadSession();
+  if (!state.tabs.length && firstRun) { state.tabs.push({ id: uid++, name: 'Welcome.md', path: 'Welcome.md', text: WELCOME, welcome: true, scroll: 0 }); state.active = 0; }
+  if (state.active < 0 && state.tabs.length) state.active = 0;
+  renderAll();
+  if (cur()) $('#content').scrollTop = cur().scroll || 0;
+})();
+</script>
+</body>
+</html>
