@@ -2,6 +2,8 @@
 
 A portable, single-file reader for Markdown, built for bilingual documents where each paragraph is followed by its translation (English and Chinese, in either order). It pairs the blocks and shows them in aligned rows, English on the left and 中文 on the right.
 
+![Bilingual MD Reader showing the sample document side by side, English on the left and Chinese on the right](docs/screenshot.png)
+
 The whole app is `mdreader.html`. There is nothing to install or build, and it works offline.
 
 ## Use it
