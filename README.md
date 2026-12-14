@@ -2,11 +2,11 @@
 
 A portable, single-file reader for Markdown, built for bilingual documents where each paragraph is followed by its translation (English and Chinese, in either order). It pairs the blocks and shows them in aligned rows, English on the left and 中文 on the right.
 
-The whole app is `index.html`. There is nothing to install or build, and it works offline.
+The whole app is `mdreader.html`. There is nothing to install or build, and it works offline.
 
 ## Use it
 
-1. Download `index.html` (or clone this repo).
+1. Download `mdreader.html` (or clone this repo).
 2. Open it in a browser.
 3. Open a Markdown file with **File › Open File…**, drag files or a folder onto the window, or paste Markdown text.
 
